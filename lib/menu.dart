@@ -47,36 +47,38 @@ Future<void> showAvatarMenu(BuildContext context) {
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (ctx, a, b) {
-      final top = MediaQuery.of(ctx).padding.top + 64;
-      return Stack(children: [
-        Positioned(
-          top: top,
-          right: 18,
-          child: ScaleTransition(
-            scale: CurvedAnimation(parent: a, curve: Curves.easeOutBack),
-            alignment: Alignment.topRight,
-            child: FadeTransition(
-              opacity: a,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: Container(
-                    width: 215,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(color: const Color(0xEB303030), borderRadius: BorderRadius.circular(28)),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        for (final it in items)
+      final top = MediaQuery.of(ctx).padding.top + 22;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(ctx).pop(),
+        child: AnimatedBuilder(
+          animation: a,
+          builder: (context, _) => BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12 * a.value, sigmaY: 12 * a.value),
+            child: Container(
+              color: Color.fromRGBO(15, 22, 38, 0.55 * a.value),
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: EdgeInsets.only(top: top, right: 30),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (int i = 0; i < items.length; i++)
                           _Row(
-                            item: it,
+                            item: items[i],
+                            anim: a,
+                            index: i,
+                            count: items.length,
                             onTap: () {
                               Navigator.of(ctx).pop();
-                              nav.push(CupertinoPageRoute(builder: (_) => it.page()));
+                              nav.push(CupertinoPageRoute(builder: (_) => items[i].page()));
                             },
                           ),
-                      ]),
+                      ],
                     ),
                   ),
                 ),
@@ -84,45 +86,46 @@ Future<void> showAvatarMenu(BuildContext context) {
             ),
           ),
         ),
-      ]);
+      );
     },
   );
 }
 
-class _Row extends StatefulWidget {
+class _Row extends StatelessWidget {
   final _Item item;
+  final Animation<double> anim;
+  final int index;
+  final int count;
   final VoidCallback onTap;
-  const _Row({required this.item, required this.onTap});
-  @override
-  State<_Row> createState() => _RowState();
-}
+  const _Row({required this.item, required this.anim, required this.index, required this.count, required this.onTap});
 
-class _RowState extends State<_Row> {
-  bool down = false;
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => down = true),
-      onTapCancel: () => setState(() => down = false),
-      onTapUp: (_) => setState(() => down = false),
-      onTap: () {
-        tick();
-        widget.onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        height: 42,
-        margin: const EdgeInsets.symmetric(horizontal: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(color: down ? C.teal.withOpacity(0.85) : Colors.transparent, borderRadius: BorderRadius.circular(18)),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Text(widget.item.label, style: inter(14, w: FontWeight.w500, color: Colors.white)),
-            const SizedBox(width: 12),
-            Icon(widget.item.icon, size: 19, color: Colors.white),
-          ],
+    // rows appear one after another from the top
+    final start = (index * 0.09).clamp(0.0, 0.6).toDouble();
+    final t = CurvedAnimation(parent: anim, curve: Interval(start, 1, curve: Curves.easeOutBack)).value;
+    return Opacity(
+      opacity: t.clamp(0.0, 1.0).toDouble(),
+      child: Transform.translate(
+        offset: Offset(0, (1 - t) * -18),
+        child: Pressable(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(item.label, maxLines: 1, style: inter(16, w: FontWeight.w800, color: Colors.white)),
+                const SizedBox(width: 14),
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                  child: Icon(item.icon, size: 28, color: C.navy),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
