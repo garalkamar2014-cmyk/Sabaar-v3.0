@@ -1,0 +1,333 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'dialogs.dart';
+import 'models.dart';
+import 'screens/project_screen.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+class ProjectCard extends StatelessWidget {
+  final Project p;
+  final int pending;
+  final DateTime today;
+  const ProjectCard({super.key, required this.p, required this.pending, required this.today});
+
+  @override
+  Widget build(BuildContext context) {
+    final due = !dayOf(p.due).isAfter(today) && p.status == PStatus.active;
+    final mid = due
+        ? Pill('DUE TODAY', bg: C.navy, fg: const Color(0xFFB8D63A))
+        : Pill(dPill(p.due), bg: C.limeSoft, fg: C.navy);
+    final Pill status = switch (p.status) {
+      PStatus.active => Pill('ACTIVE', bg: C.tealSoft, fg: C.ink),
+      PStatus.hold => Pill('ON HOLD', bg: C.lime, fg: C.ink),
+      PStatus.done => Pill('DONE', bg: C.navy, fg: Colors.white),
+    };
+
+    return Pressable(
+      scale: 0.98,
+      haptic: false,
+      onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => ProjectScreen(id: p.id))),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 13),
+        decoration: cardDeco(25),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(17, w: FontWeight.w700, color: C.ink, ls: -0.2)),
+                      const SizedBox(height: 3),
+                      Text(p.client.isEmpty ? 'CLIENT NAME' : p.client.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(10, color: C.ink)),
+                    ],
+                  ),
+                ),
+                const ArrowBtn(size: 22),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 2, bottom: 4),
+                child: Text.rich(TextSpan(style: inter(10, color: C.ink), children: [
+                  const TextSpan(text: 'TASKS '),
+                  TextSpan(text: '${p.doneCount}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const TextSpan(text: ' / '),
+                  TextSpan(text: '${p.tasks.length}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ])),
+              ),
+            ),
+            ProgressBar(p.progress),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('PENDING\nINVOICES', textAlign: TextAlign.right, style: inter(7.5, w: FontWeight.w700, color: C.ink, h: 1.15)),
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 22,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: pending == 0 ? const Color(0xFF62A898) : C.cream,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text('$pending', style: inter(13, w: FontWeight.w700, color: C.ink)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                mid,
+                Expanded(child: Align(alignment: Alignment.centerRight, child: status)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class InvoiceCard extends StatelessWidget {
+  final Invoice inv;
+  final Project? project;
+  final DateTime today;
+  const InvoiceCard({super.key, required this.inv, required this.project, required this.today});
+
+  @override
+  Widget build(BuildContext context) {
+    final due = !inv.paid && !dayOf(inv.due).isAfter(today);
+    final left = due
+        ? Pill('DUE TODAY', bg: C.navy, fg: const Color(0xFFB8D63A))
+        : Pill(dPill(inv.due), bg: C.limeSoft, fg: C.navy);
+    final name = project?.name ?? '';
+    final client = project?.client ?? '';
+
+    return Pressable(
+      scale: 0.98,
+      haptic: false,
+      onTap: () => showInvoicePopup(context, inv.id),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 15),
+        decoration: cardDeco(25),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(17, w: FontWeight.w700, color: C.ink, ls: -0.2)),
+                      const SizedBox(height: 3),
+                      Text(client.isEmpty ? 'CLIENT NAME' : client.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(10, color: C.ink)),
+                    ],
+                  ),
+                ),
+                const ArrowBtn(size: 22),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(child: Align(alignment: Alignment.centerLeft, child: left)),
+                Pill('${money(inv.total)} $kCurrency', bg: C.lime, fg: C.ink),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: inv.paid ? Pill('PAID', bg: C.navy, fg: Colors.white) : Pill('UNPAID', bg: C.tealSoft, fg: C.ink),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One task row used on the dashboard. [kind]: 0 = today, 1 = upcoming, 2 = overdue.
+class TaskRow extends StatelessWidget {
+  final TaskRef r;
+  final int kind;
+  const TaskRow({super.key, required this.r, required this.kind});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = kind == 0 ? 'DUE TODAY' : dPill(r.t.due);
+    final bg = kind == 2 ? C.navy : (kind == 0 ? C.tealSoft : C.limeSoft);
+    final fg = kind == 2 ? const Color(0xFFB8D63A) : (kind == 0 ? C.ink : C.navy);
+    return Pressable(
+      scale: 0.98,
+      haptic: false,
+      onTap: () => showTaskPopup(context, r.p.id, r.t.id),
+      child: Container(
+        height: 49,
+        margin: const EdgeInsets.fromLTRB(18, 0, 18, 9),
+        padding: const EdgeInsets.fromLTRB(15, 0, 11, 0),
+        decoration: cardDeco(22),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.t.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(14, w: FontWeight.w300, color: C.ink)),
+                  Text(r.p.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(8.5, w: FontWeight.w700, color: C.ink)),
+                ],
+              ),
+            ),
+            Pill(label, bg: bg, fg: fg),
+            const SizedBox(width: 10),
+            ArrowBtn(bg: C.limeBright, size: 29),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact invoice tile used in the dashboard grid.
+class InvChip extends StatelessWidget {
+  final Invoice inv;
+  final String name;
+  final DateTime today;
+  const InvChip({super.key, required this.inv, required this.name, required this.today});
+
+  @override
+  Widget build(BuildContext context) {
+    final days = today.difference(dayOf(inv.due)).inDays;
+    final sub = inv.paid
+        ? Text('PAID', style: inter(9, color: C.muted))
+        : days > 0
+            ? Text.rich(TextSpan(style: inter(9, color: C.muted), children: [
+                const TextSpan(text: 'OVERDUE '),
+                TextSpan(text: '$days', style: const TextStyle(fontWeight: FontWeight.w800)),
+                TextSpan(text: days == 1 ? ' DAY' : ' DAYS'),
+              ]))
+            : days == 0
+                ? Text('DUE TODAY', style: inter(9, color: C.muted))
+                : Text('DUE ${dPill(inv.due)}', style: inter(9, color: C.muted));
+    return Pressable(
+      scale: 0.97,
+      haptic: false,
+      onTap: () => showInvoicePopup(context, inv.id),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 11),
+        decoration: cardDeco(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(13.5, color: C.ink)),
+            const SizedBox(height: 2),
+            sub,
+            const Spacer(),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: const Color(0xFFDDE6B8), borderRadius: BorderRadius.circular(11)),
+                    child: FittedBox(
+                      child: Text.rich(TextSpan(children: [
+                        TextSpan(text: money(inv.total), style: inter(18, w: FontWeight.w500, color: C.ink)),
+                        TextSpan(text: ' $kCurrency', style: inter(9, color: C.ink)),
+                      ])),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(11)),
+                  child: Icon(Icons.receipt_rounded, size: 17, color: C.cream),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown on the Projects and Invoices pages when a day is picked in the calendar:
+/// everything due on that day.
+class DayView extends StatelessWidget {
+  final DateTime day;
+  const DayView({super.key, required this.day});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final projects = s.projects.where((p) => dayOf(p.due) == day).toList();
+    final invoices = s.invoices.where((i) => dayOf(i.due) == day).toList();
+    Widget title(String t, int n) => Padding(
+          padding: const EdgeInsets.only(left: 32, bottom: 10, top: 6),
+          child: Row(children: [
+            Text(t, style: inter(16, w: FontWeight.w800)),
+            const SizedBox(width: 8),
+            Container(
+              constraints: const BoxConstraints(minWidth: 20),
+              height: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(7)),
+              child: Text('$n', style: inter(11, w: FontWeight.w700, color: C.limeText)),
+            ),
+          ]),
+        );
+    if (projects.isEmpty && invoices.isEmpty) return const EmptyState();
+    var n = 0;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 170),
+      children: [
+        if (projects.isNotEmpty) title('PROJECTS', projects.length),
+        for (final p in projects)
+          Reveal(
+            index: n++,
+            child: SwipeDelete(
+              itemKey: 'dp_${p.id}',
+              title: 'Move to trash?',
+              warn: '"${p.name}" moves to the Trash and is deleted for good after $kTrashDays days.',
+              onDelete: () => s.deleteProject(p.id),
+              child: ProjectCard(p: p, pending: s.pendingOf(p.id), today: s.today),
+            ),
+          ),
+        if (invoices.isNotEmpty) title('INVOICES', invoices.length),
+        for (final i in invoices)
+          Reveal(
+            index: n++,
+            child: SwipeDelete(
+              itemKey: 'di_${i.id}',
+              title: 'Delete this invoice?',
+              warn: 'Invoice ${i.code} will be permanently deleted. This cannot be undone.',
+              onDelete: () => s.deleteInvoice(i),
+              child: InvoiceCard(inv: i, project: s.project(i.projectId), today: s.today),
+            ),
+          ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,25 @@
+workflows:
+  sabaar-android:
+    name: Sabaar Android APK
+    max_build_duration: 30
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+    scripts:
+      - name: Generate Android platform files
+        script: |
+          cp -r lib /tmp/lib_backup
+          cp pubspec.yaml /tmp/pubspec_backup.yaml
+          flutter create --platforms=android --project-name sabaar --org com.sabaar .
+          rm -rf lib && cp -r /tmp/lib_backup lib
+          cp /tmp/pubspec_backup.yaml pubspec.yaml
+      - name: Get packages
+        script: flutter pub get
+      - name: App icon and app name
+        script: |
+          dart run flutter_launcher_icons
+          sed -i 's/android:label="[^"]*"/android:label="Sabaar"/' android/app/src/main/AndroidManifest.xml
+      - name: Build release APK
+        script: flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk

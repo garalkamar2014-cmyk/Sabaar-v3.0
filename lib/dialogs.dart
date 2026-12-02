@@ -1,0 +1,1032 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'models.dart';
+import 'pdf_service.dart';
+import 'screens/project_screen.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+// ───────────────────────── Popup shell: white card on a blurred backdrop ─────────────────────────
+Future<T?> showPopup<T>(BuildContext context, WidgetBuilder builder) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'close',
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 180),
+    transitionBuilder: (c, a, _, child) {
+      final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(scale: Tween<double>(begin: 0.93, end: 1).animate(curved), child: child),
+      );
+    },
+    pageBuilder: (c, _, __) {
+      final mq = MediaQuery.of(c);
+      return BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: GestureDetector(
+          onTap: () => Navigator.of(c).pop(),
+          child: Container(
+            color: const Color(0x331D2A4A),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.fromLTRB(14, 28, 14, 28) + mq.viewInsets,
+            child: GestureDetector(
+              onTap: () {},
+              child: Material(
+                color: C.popup,
+                borderRadius: BorderRadius.circular(26),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: mq.size.height - 70 - mq.viewInsets.bottom),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(22),
+                    child: builder(c),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class PBtn extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap;
+  final bool primary;
+  final bool danger;
+  const PBtn(this.text, this.onTap, {super.key, this.primary = false, this.danger = false});
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        child: Container(
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: danger ? C.red : (primary ? C.navy : C.popupCell),
+            borderRadius: BorderRadius.circular(17),
+          ),
+          child: Text(text, style: inter(11, w: FontWeight.w700, color: (primary || danger) ? Colors.white : C.popupInk)),
+        ),
+      );
+}
+
+Widget _label(String t) => Text(t, style: inter(12, color: C.popupInk));
+
+Widget popupLabel(String t) => _label(t);
+
+// ───────────────────────── Swipe-to-delete wrapper ─────────────────────────
+class SwipeDelete extends StatelessWidget {
+  final String itemKey;
+  final String title;
+  final String warn;
+  final VoidCallback onDelete;
+  final Widget child;
+  final double radius;
+  final bool enabled;
+  final String? blockedMessage;
+  const SwipeDelete({
+    super.key,
+    required this.itemKey,
+    required this.title,
+    required this.warn,
+    required this.onDelete,
+    required this.child,
+    this.radius = 25,
+    this.enabled = true,
+    this.blockedMessage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+      child: Dismissible(
+        key: ValueKey(itemKey),
+        direction: DismissDirection.endToStart,
+        confirmDismiss: (_) async {
+          if (!enabled) {
+            if (blockedMessage != null) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(blockedMessage!)));
+            }
+            return false;
+          }
+          return confirmPopup(context, title, 'DELETE', warn: warn);
+        },
+        onDismissed: (_) {
+          thud();
+          onDelete();
+        },
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 26),
+          decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(radius)),
+          child: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 28),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Prompts ─────────────────────────
+Future<String?> promptText(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+  String hint = '',
+  int maxLines = 1,
+  TextInputType? keyboard,
+}) {
+  final c = TextEditingController(text: initial);
+  return showPopup<String>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 16),
+        TField(controller: c, hint: hint, maxLines: maxLines, keyboard: keyboard),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: PBtn('CANCEL', () => Navigator.pop(ctx))),
+          const SizedBox(width: 8),
+          Expanded(child: PBtn('SAVE', () => Navigator.pop(ctx, c.text), primary: true)),
+        ]),
+      ],
+    ),
+  );
+}
+
+/// Warning confirmation. `warn` is shown in a red box.
+Future<bool> confirmPopup(BuildContext context, String title, String yes, {String warn = ''}) async {
+  final r = await showPopup<bool>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.warning_amber_rounded, color: C.red, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: inter(18, w: FontWeight.w700, h: 1.2))),
+        ]),
+        if (warn.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(14)),
+            child: Text(warn, style: inter(12, color: const Color(0xFF9B2C26), h: 1.35)),
+          ),
+        ],
+        const SizedBox(height: 18),
+        Row(children: [
+          Expanded(child: PBtn('KEEP IT', () => Navigator.pop(ctx, false))),
+          const SizedBox(width: 8),
+          Expanded(child: PBtn(yes, () => Navigator.pop(ctx, true), danger: true)),
+        ]),
+      ],
+    ),
+  );
+  return r ?? false;
+}
+
+/// Create or edit a client. Returns the saved client, or null when cancelled.
+Future<Client?> showClientForm(BuildContext context, {Client? edit}) {
+  final s = context.read<AppState>();
+  final n = TextEditingController(text: edit?.name ?? '');
+  final e = TextEditingController(text: edit?.email ?? '');
+  final c = TextEditingController(text: edit?.city ?? '');
+  final t = TextEditingController(text: edit?.phone ?? '');
+  return showPopup<Client>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(edit == null ? 'NEW CLIENT' : 'EDIT CLIENT', style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 14),
+        TField(controller: n, hint: 'Client name'),
+        const SizedBox(height: 10),
+        TField(controller: e, hint: 'Email', keyboard: TextInputType.emailAddress),
+        const SizedBox(height: 10),
+        TField(controller: c, hint: 'City, Country'),
+        const SizedBox(height: 10),
+        TField(controller: t, hint: '+XXX XX XXX XXXX', keyboard: TextInputType.phone),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: PBtn('CANCEL', () => Navigator.pop(ctx))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: PBtn('SAVE', () {
+              if (n.text.trim().isEmpty) return;
+              Client r;
+              if (edit == null) {
+                r = s.addClient(n.text.trim(), email: e.text.trim(), phone: t.text.trim(), city: c.text.trim());
+              } else {
+                edit.name = n.text.trim();
+                edit.email = e.text.trim();
+                edit.city = c.text.trim();
+                edit.phone = t.text.trim();
+                s.touch();
+                r = edit;
+              }
+              Navigator.pop(ctx, r);
+            }, primary: true),
+          ),
+        ]),
+      ],
+    ),
+  );
+}
+
+/// Pick the client of a project (or create a new one).
+Future<void> promptClient(BuildContext context, Project p) async {
+  final s = context.read<AppState>();
+  final r = await showPopup<String>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('CLIENT', style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 14),
+        for (final c in s.clients)
+          GestureDetector(
+            onTap: () => Navigator.pop(ctx, c.id),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: c.id == p.clientId ? C.tealSoft.withOpacity(0.55) : C.popupCell,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(c.name.toUpperCase(), style: inter(12, w: FontWeight.w700, color: C.popupInk)),
+            ),
+          ),
+        if (s.clients.isNotEmpty) const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: PBtn('NO CLIENT', () => Navigator.pop(ctx, ''))),
+          const SizedBox(width: 8),
+          Expanded(child: PBtn('+ NEW CLIENT', () => Navigator.pop(ctx, '__new__'), primary: true)),
+        ]),
+      ],
+    ),
+  );
+  if (r == null || !context.mounted) return;
+  if (r == '__new__') {
+    final c = await showClientForm(context);
+    if (c != null) {
+      p.clientId = c.id;
+      s.touch();
+    }
+    return;
+  }
+  p.clientId = r;
+  s.touch();
+}
+
+Future<void> showSpaceDialog(BuildContext context) {
+  final s = context.read<AppState>();
+  final n = TextEditingController();
+  int sel = 0;
+  return showPopup<void>(
+    context,
+    (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('NEW SPACE', style: inter(22, w: FontWeight.w300)),
+          const SizedBox(height: 14),
+          TField(controller: n, hint: 'Space name'),
+          const SizedBox(height: 14),
+          _label('Theme: ${kPalettes[sel].name}'),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (int i = 0; i < kPalettes.length; i++)
+                GestureDetector(
+                  onTap: () => set(() => sel = i),
+                  child: Container(
+                    width: 34,
+                    height: 32,
+                    margin: const EdgeInsets.only(right: 7),
+                    decoration: BoxDecoration(
+                      color: kPalettes[i].teal,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: sel == i ? C.navy : const Color(0x1A1D2A4A), width: sel == i ? 2 : 1),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: PBtn('CANCEL', () => Navigator.pop(ctx))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: PBtn('CREATE', () {
+                if (n.text.trim().isNotEmpty) s.addSpace(n.text.trim(), sel);
+                Navigator.pop(ctx);
+              }, primary: true),
+            ),
+          ]),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<void> showThemePicker(BuildContext context, Space sp) {
+  final s = context.read<AppState>();
+  return showPopup<void>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('THEME', style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 4),
+        Text(sp.name, style: inter(11, color: C.muted)),
+        const SizedBox(height: 14),
+        for (int i = 0; i < kPalettes.length; i++)
+          GestureDetector(
+            onTap: () {
+              s.setSpaceTheme(sp, i);
+              Navigator.pop(ctx);
+            },
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: C.popupCell,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: sp.colorIdx == i ? C.navy : Colors.transparent, width: 1.5),
+              ),
+              child: Row(children: [
+                Expanded(child: Text(kPalettes[i].name, style: inter(12, w: FontWeight.w700, color: C.popupInk))),
+                for (final c in [kPalettes[i].navy, kPalettes[i].teal, kPalettes[i].lime, kPalettes[i].hdr1])
+                  Container(
+                    width: 22,
+                    height: 22,
+                    margin: const EdgeInsets.only(left: 6),
+                    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(8)),
+                  ),
+              ]),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+Future<Project?> pickProject(BuildContext context) {
+  final s = context.read<AppState>();
+  return showPopup<Project>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('PICK A PROJECT', style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 14),
+        for (final p in s.projects)
+          GestureDetector(
+            onTap: () => Navigator.pop(ctx, p),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(color: C.popupCell, borderRadius: BorderRadius.circular(14)),
+              child: Text(p.name.toUpperCase(), style: inter(12, w: FontWeight.w700, color: C.popupInk)),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+// ───────────────────────── Date picker ─────────────────────────
+Future<DateTime?> pickDate(BuildContext context, DateTime initial) =>
+    showPopup<DateTime>(context, (ctx) => _DatePanel(initial: initial));
+
+/// Calendar with two dots under each day: teal = a project is due, lime = an invoice is due.
+/// Tapping a day shows only what is due on that day (see AppState.filterDay).
+Future<void> showCalendarPopup(BuildContext context) async {
+  final s = context.read<AppState>();
+  final projectDays = <DateTime>{for (final p in s.projects) dayOf(p.due)};
+  final invoiceDays = <DateTime>{for (final i in s.invoices) dayOf(i.due)};
+  final d = await showPopup<DateTime>(
+    context,
+    (ctx) => _DatePanel(
+      initial: s.filterDay ?? s.today,
+      selected: s.filterDay,
+      title: 'CALENDAR',
+      projectDays: projectDays,
+      invoiceDays: invoiceDays,
+    ),
+  );
+  if (d != null) s.setFilterDay(dayOf(d));
+}
+
+class _DatePanel extends StatefulWidget {
+  final DateTime initial;
+  final DateTime? selected;
+  final String title;
+  final Set<DateTime>? projectDays;
+  final Set<DateTime>? invoiceDays;
+  const _DatePanel({required this.initial, this.selected, this.title = 'SELECT DATE', this.projectDays, this.invoiceDays});
+  bool get withDots => projectDays != null;
+  @override
+  State<_DatePanel> createState() => _DatePanelState();
+}
+
+class _DatePanelState extends State<_DatePanel> {
+  late int month = widget.initial.month;
+  late int year = widget.initial.year;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = (DateTime(year, month, 1).weekday + 1) % 7;
+    final days = DateUtils.getDaysInMonth(year, month);
+    final rows = ((first + days) / 7).ceil();
+    const wd = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI'];
+    final y0 = DateTime.now().year - 1;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.title, style: inter(24, w: FontWeight.w300)),
+        const SizedBox(height: 18),
+        Row(children: [
+          PopupMenuButton<int>(
+            onSelected: (m) => setState(() => month = m),
+            itemBuilder: (_) => [
+              for (int i = 0; i < 12; i++) PopupMenuItem(value: i + 1, child: Text(monthFull[i], style: inter(12, w: FontWeight.w600))),
+            ],
+            child: Pill(monthFull[month - 1], bg: C.dark, size: 11, hPad: 22),
+          ),
+          const SizedBox(width: 10),
+          PopupMenuButton<int>(
+            onSelected: (y) => setState(() => year = y),
+            itemBuilder: (_) => [
+              for (int i = 0; i < 9; i++) PopupMenuItem(value: y0 + i, child: Text('${y0 + i}', style: inter(12, w: FontWeight.w600))),
+            ],
+            child: Pill('$year', bg: C.lime, fg: C.navy, size: 11, hPad: 28),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        Row(children: [
+          for (final d in wd) Expanded(child: Center(child: Text(d, style: inter(11, w: FontWeight.w300, color: C.popupInk)))),
+        ]),
+        const SizedBox(height: 8),
+        Container(height: 1, color: C.popupInk.withOpacity(0.25)),
+        const SizedBox(height: 10),
+        for (int r = 0; r < rows; r++)
+          Row(children: [
+            for (int c = 0; c < 7; c++) Expanded(child: _cell(r * 7 + c - first + 1, days)),
+          ]),
+        if (widget.withDots) ...[
+          const SizedBox(height: 14),
+          Container(height: 1, color: C.popupInk.withOpacity(0.25)),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: C.teal, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Text('PROJECTS', style: inter(9.5, w: FontWeight.w700, color: C.popupInk)),
+            const SizedBox(width: 20),
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: C.lime, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Text('INVOICES', style: inter(9.5, w: FontWeight.w700, color: C.popupInk)),
+          ]),
+        ],
+      ],
+    );
+  }
+
+  Widget _cell(int n, int days) {
+    final h = widget.withDots ? 42.0 : 32.0;
+    if (n < 1 || n > days) return SizedBox(height: h);
+    final date = DateTime(year, month, n);
+    final pick = widget.selected ?? (widget.withDots ? null : widget.initial);
+    final sel = pick != null && pick.year == year && pick.month == month && pick.day == n;
+    final hasP = widget.projectDays?.contains(date) ?? false;
+    final hasI = widget.invoiceDays?.contains(date) ?? false;
+    return GestureDetector(
+      onTap: () {
+        tick();
+        Navigator.pop(context, date);
+      },
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        height: h,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              height: 26,
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: sel ? C.teal : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+              child: Text(n.toString().padLeft(2, '0'), style: inter(13, w: sel ? FontWeight.w700 : FontWeight.w300, color: C.popupInk)),
+            ),
+            if (widget.withDots)
+              SizedBox(
+                height: 8,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (hasP) Container(width: 6, height: 6, decoration: BoxDecoration(color: C.teal, shape: BoxShape.circle)),
+                  if (hasP && hasI) const SizedBox(width: 3),
+                  if (hasI) Container(width: 6, height: 6, decoration: BoxDecoration(color: C.lime, shape: BoxShape.circle)),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Task popup ─────────────────────────
+Future<void> showTaskPopup(BuildContext context, String pid, String tid, {bool canOpenProject = true}) =>
+    showPopup<void>(context, (ctx) => _TaskPanel(pid: pid, tid: tid, canOpenProject: canOpenProject));
+
+class _TaskPanel extends StatefulWidget {
+  final String pid;
+  final String tid;
+  final bool canOpenProject;
+  const _TaskPanel({required this.pid, required this.tid, required this.canOpenProject});
+  @override
+  State<_TaskPanel> createState() => _TaskPanelState();
+}
+
+class _TaskPanelState extends State<_TaskPanel> {
+  TextEditingController? desc;
+
+  @override
+  void dispose() {
+    desc?.dispose();
+    super.dispose();
+  }
+
+  Widget _col(String label, Widget pill) => Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [_label(label), const SizedBox(height: 5), Align(alignment: Alignment.centerLeft, child: pill)],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final p = s.project(widget.pid);
+    final t = p?.task(widget.tid);
+    if (p == null || t == null) return const SizedBox(height: 40);
+    desc ??= TextEditingController(text: t.desc);
+
+    String st;
+    if (t.done) {
+      st = 'DONE';
+    } else if (dayOf(t.due) == s.today) {
+      st = 'DUE TODAY';
+    } else if (dayOf(t.due).isBefore(s.today)) {
+      st = 'OVERDUE';
+    } else {
+      st = 'UPCOMING';
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: () async {
+            final r = await promptText(context, title: 'TASK NAME', initial: t.name);
+            if (r != null && r.trim().isNotEmpty) {
+              t.name = r.trim();
+              s.touch();
+            }
+          },
+          child: Text(t.name.toUpperCase(), style: inter(24, w: FontWeight.w300, h: 1.1)),
+        ),
+        const SizedBox(height: 2),
+        Text(p.name.toUpperCase(), style: inter(13, w: FontWeight.w800)),
+        const SizedBox(height: 16),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _col('Status', Pill(st, bg: t.done ? C.teal : C.dark, fg: t.done ? C.navy : Colors.white, size: 10)),
+          _col(
+            'Due',
+            GestureDetector(
+              onTap: () async {
+                final d = await pickDate(context, t.due);
+                if (d != null) {
+                  t.due = d;
+                  s.touch();
+                }
+              },
+              child: Pill(dPill(t.due), bg: C.lime, fg: C.navy, size: 10),
+            ),
+          ),
+          _col(
+            'Priority',
+            GestureDetector(
+              onTap: () {
+                t.prio = Prio.values[(t.prio.index + 1) % 3];
+                s.touch();
+              },
+              child: Pill(prioLabel(t.prio), bg: prioBg(t.prio), fg: prioFg(t.prio), size: 10),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        _label('Description'),
+        const SizedBox(height: 6),
+        TField(controller: desc!, hint: 'Write a description ...', maxLines: 4, onChanged: (v) {
+          t.desc = v;
+          s.touch();
+        }),
+        const SizedBox(height: 16),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _col('Status', Pill(t.invoiced ? 'INVOICED' : 'NOT INVOICED', bg: C.tealDeep, fg: C.navy, size: 10)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _label('Price'),
+              const SizedBox(height: 5),
+              GestureDetector(
+                onTap: () async {
+                  final r = await promptText(context,
+                      title: 'PRICE', initial: t.price == 0 ? '' : t.price.toStringAsFixed(0), keyboard: TextInputType.number);
+                  if (r != null) {
+                    t.price = double.tryParse(r.replaceAll(',', '')) ?? t.price;
+                    s.touch();
+                  }
+                },
+                child: Pill('${money(t.price)} $kCurrency', bg: C.limeBright, fg: C.navy, size: 10),
+              ),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 18),
+        Row(children: [
+          ActionTile(
+            label: 'VIEW\nPROJECT',
+            icon: Icons.fact_check_rounded,
+            bg: C.popupCell,
+            onTap: () {
+              Navigator.pop(context);
+              if (widget.canOpenProject) {
+                Navigator.of(context).push(CupertinoPageRoute(builder: (_) => ProjectScreen(id: p.id)));
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+          ActionTile(
+            label: 'RESCHEDULE\nTASK',
+            icon: Icons.event_repeat_rounded,
+            bg: C.popupCell,
+            onTap: () async {
+              final d = await pickDate(context, t.due);
+              if (d != null) {
+                t.due = d;
+                s.touch();
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+          ActionTile(
+            label: t.done ? 'MARK AS\nPENDING' : 'MARK AS\nDONE',
+            icon: Icons.check_rounded,
+            bg: C.popupCell,
+            onTap: () {
+              s.toggleTask(p, t);
+              Navigator.pop(context);
+            },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          ActionTile(
+            label: 'DELETE\nTASK',
+            icon: Icons.delete_outline_rounded,
+            bg: const Color(0xFFFDECEA),
+            fg: C.red,
+            iconColor: C.red,
+            onTap: () async {
+              final ok = await confirmPopup(
+                context,
+                'Delete this task?',
+                'DELETE',
+                warn: 'This will permanently remove "${t.name}" from the project.',
+              );
+              if (ok && context.mounted) {
+                s.deleteTask(p, t);
+                Navigator.pop(context);
+              }
+            },
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+// ───────────────────────── Invoice popup ─────────────────────────
+Future<void> showInvoicePopup(BuildContext context, String invId, {bool edit = false}) =>
+    showPopup<void>(context, (ctx) => _InvoicePanel(invId: invId, startEditing: edit));
+
+class _LineCtl {
+  final Line line;
+  final TextEditingController name;
+  final TextEditingController qty;
+  final TextEditingController rate;
+  _LineCtl(this.line)
+      : name = TextEditingController(text: line.name),
+        qty = TextEditingController(text: _num(line.qty)),
+        rate = TextEditingController(text: _num(line.rate));
+  static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+}
+
+class _InvoicePanel extends StatefulWidget {
+  final String invId;
+  final bool startEditing;
+  const _InvoicePanel({required this.invId, required this.startEditing});
+  @override
+  State<_InvoicePanel> createState() => _InvoicePanelState();
+}
+
+class _InvoicePanelState extends State<_InvoicePanel> {
+  late bool editing = widget.startEditing;
+  List<_LineCtl> ctl = [];
+  bool loaded = false;
+
+  void _load(Invoice inv) {
+    ctl = inv.lines.map((l) => _LineCtl(l)).toList();
+    loaded = true;
+  }
+
+  Widget _cellText(String t, {bool left = false, bool light = true}) => Align(
+        alignment: left ? Alignment.centerLeft : Alignment.center,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: left ? 12 : 2),
+          child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(11.5, w: light ? FontWeight.w300 : FontWeight.w500, color: C.popupInk)),
+        ),
+      );
+
+  Widget _cellField(TextEditingController c, ValueChanged<String> on, {bool left = false, bool num = false}) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: left ? 10 : 2),
+        child: TextField(
+          controller: c,
+          onChanged: on,
+          keyboardType: num ? TextInputType.number : TextInputType.text,
+          textAlign: left ? TextAlign.left : TextAlign.center,
+          style: inter(11.5, w: FontWeight.w500, color: C.popupInk),
+          cursorColor: C.navy,
+          decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.zero),
+        ),
+      );
+
+  Widget _colBox(double? w, List<Widget> cells) {
+    final box = Container(
+      width: w,
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(color: C.popupCell, borderRadius: BorderRadius.circular(14)),
+      child: Column(children: [for (final c in cells) SizedBox(height: 26, child: c)]),
+    );
+    return w == null ? Expanded(child: box) : box;
+  }
+
+  Widget _head(String t, double? w) {
+    final h = Center(child: Text(t, textAlign: TextAlign.center, style: inter(9.5, w: FontWeight.w400, color: C.popupInk, h: 1.15)));
+    return w == null ? Expanded(child: h) : SizedBox(width: w, child: h);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final inv = s.invoice(widget.invId);
+    final p = inv == null ? null : s.project(inv.projectId);
+    if (inv == null || p == null) return const SizedBox(height: 40);
+    if (!loaded) _load(inv);
+    const g = SizedBox(width: 5);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(p.name.toUpperCase(), style: inter(24, w: FontWeight.w800, h: 1.1))),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 104,
+            child: Row(children: [
+              ActionTile(
+                label: editing ? 'SAVE\nINVOICE' : 'EDIT\nINVOICE',
+                icon: editing ? Icons.check_rounded : Icons.edit_note_rounded,
+                bg: C.popupCell,
+                onTap: () {
+                  setState(() => editing = !editing);
+                  s.touch();
+                },
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text(p.client.isEmpty ? 'CLIENT NAME' : p.client.toUpperCase(), style: inter(11.5, color: C.popupInk)),
+        Text(p.city.isEmpty ? 'City, Country' : p.city, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+        Text('TEL: ${p.phone.isEmpty ? '+XXX XX XXX XXXX' : p.phone}', style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+        if (p.email.isNotEmpty) Text(p.email, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(s.profile.name.toUpperCase(), style: inter(11.5, color: C.popupInk)),
+            Text(s.profile.city, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+            Text('TEL: ${s.profile.phone}', style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+            if (s.profile.email.isNotEmpty) Text(s.profile.email, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+            const SizedBox(height: 8),
+            Container(width: 30, height: 1, color: C.popupInk),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        Row(children: [
+          _head('No.', 26),
+          g,
+          _head('TASKS', null),
+          g,
+          _head('COUNT', 38),
+          g,
+          _head('UNIT\nPRICE', 50),
+          g,
+          _head('TOTAL\nPRICE', 56),
+        ]),
+        const SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _colBox(26, [
+            for (int i = 0; i < ctl.length; i++)
+              GestureDetector(
+                onLongPress: editing && ctl.length > 1
+                    ? () {
+                        inv.lines.remove(ctl[i].line);
+                        setState(() => ctl.removeAt(i));
+                        s.touch();
+                      }
+                    : null,
+                child: _cellText('${i + 1}'),
+              ),
+          ]),
+          g,
+          _colBox(null, [
+            for (final c in ctl)
+              editing
+                  ? _cellField(c.name, (v) {
+                      c.line.name = v;
+                      s.touch();
+                    }, left: true)
+                  : _cellText(c.line.name, left: true),
+          ]),
+          g,
+          _colBox(38, [
+            for (final c in ctl)
+              editing
+                  ? _cellField(c.qty, (v) {
+                      c.line.qty = double.tryParse(v) ?? 0;
+                      s.touch();
+                    }, num: true)
+                  : _cellText(c.qty.text),
+          ]),
+          g,
+          _colBox(50, [
+            for (final c in ctl)
+              editing
+                  ? _cellField(c.rate, (v) {
+                      c.line.rate = double.tryParse(v) ?? 0;
+                      s.touch();
+                    }, num: true)
+                  : _cellText(c.rate.text),
+          ]),
+          g,
+          _colBox(56, [for (final c in ctl) _cellText(money(c.line.total))]),
+        ]),
+        const SizedBox(height: 22),
+        Text('INVOICE', style: inter(16, w: FontWeight.w300, color: C.popupInk)),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(color: C.popupCell, borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(TextSpan(style: inter(11, color: C.popupInk), children: [
+              const TextSpan(text: 'INVOICE NUMBER: ', style: TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(text: inv.code),
+            ])),
+            const SizedBox(height: 8),
+            Row(children: [
+              Pill(inv.paid ? 'PAID' : 'UNPAID', bg: inv.paid ? C.navy : C.teal, fg: inv.paid ? Colors.white : C.navy, size: 10, hPad: 22),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: () async {
+                  final d = await pickDate(context, inv.due);
+                  if (d != null) {
+                    inv.due = d;
+                    s.touch();
+                  }
+                },
+                child: Pill(dPill(inv.due), bg: C.lime, fg: C.navy, size: 10),
+              ),
+              const Spacer(),
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Pill('TOTAL: ${money(inv.total)} $kCurrency', size: 10))),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          ActionTile(
+            label: 'SEND\nINVOICE',
+            icon: Icons.send_rounded,
+            bg: C.popupCell,
+            onTap: () => _sendByEmail(context, s, inv, p),
+          ),
+          const SizedBox(width: 8),
+          ActionTile(
+            label: 'DOWNLOAD\nAS PDF',
+            icon: Icons.download_rounded,
+            bg: C.popupCell,
+            onTap: () => PdfService.share(inv, p, s.profile),
+          ),
+          const SizedBox(width: 8),
+          ActionTile(
+            label: inv.paid ? 'MARK AS\nUNPAID' : 'MARK AS\nPAID',
+            icon: Icons.account_balance_wallet_rounded,
+            bg: C.popupCell,
+            onTap: () => s.setPaid(inv, !inv.paid),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          ActionTile(
+            label: 'DELETE\nINVOICE',
+            icon: Icons.delete_outline_rounded,
+            bg: const Color(0xFFFDECEA),
+            fg: C.red,
+            iconColor: C.red,
+            onTap: () async {
+              final ok = await confirmPopup(
+                context,
+                'Delete this invoice?',
+                'DELETE',
+                warn: 'Invoice ${inv.code} will be permanently deleted. Its tasks go back to "not invoiced".',
+              );
+              if (ok && context.mounted) {
+                s.deleteInvoice(inv);
+                Navigator.pop(context);
+              }
+            },
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+/// Opens the email app with the client's address, subject and message filled in.
+Future<void> _sendByEmail(BuildContext context, AppState s, Invoice inv, Project p) async {
+  var email = p.email;
+  if (email.isEmpty) {
+    final r = await promptText(context, title: 'CLIENT EMAIL', hint: 'name@company.com', keyboard: TextInputType.emailAddress);
+    if (r == null || r.trim().isEmpty) return;
+    email = r.trim();
+    final c = p.clientObj;
+    if (c != null) {
+      c.email = email;
+      s.touch();
+    }
+  }
+  final subject = 'Invoice ${inv.code} - ${p.name}';
+  final body = 'Hello ${p.client},\n\nPlease find invoice ${inv.code} for ${money(inv.total)} $kCurrency.\nDue date: ${dPill(inv.due)}.\n\nThank you,\n${s.profile.name}';
+  final uri = Uri.parse('mailto:$email?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}');
+  var ok = false;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No email app found on this phone')));
+  }
+}
