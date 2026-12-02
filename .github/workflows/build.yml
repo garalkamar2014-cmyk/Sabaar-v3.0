@@ -1,33 +1,147 @@
-name: Build APK
+name: Build Sabaar APK
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, master]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Generate Android files
+          cache: true
+
+      - name: Create Android scaffold
         run: |
-          cp -r lib /tmp/lib_backup
-          cp pubspec.yaml /tmp/pubspec_backup.yaml
+          cp -r lib /tmp/lib_bak
+          cp pubspec.yaml /tmp/pubspec_bak.yaml
           flutter create --platforms=android --project-name sabaar --org com.sabaar .
-          rm -rf lib && cp -r /tmp/lib_backup lib
-          cp /tmp/pubspec_backup.yaml pubspec.yaml
+          rm -rf lib && cp -r /tmp/lib_bak lib
+          cp /tmp/pubspec_bak.yaml pubspec.yaml
+
       - run: flutter pub get
-      - name: App icon and app name
+
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons
+
+      - name: App name and mail/web intents
         run: |
-          dart run flutter_launcher_icons
-          sed -i 's/android:label="[^"]*"/android:label="Sabaar"/' android/app/src/main/AndroidManifest.xml
+          MF=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="Sabaar"/' $MF
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          q='''<queries>
+              <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="mailto"/></intent>
+              <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+              <intent><action android:name="android.intent.action.PROCESS_TEXT"/><data android:mimeType="text/plain"/></intent>
+          </queries>'''
+          import re
+          # replace existing <queries>…</queries> if present, else add before <application
+          if '<queries>' in s:
+              s=re.sub(r'<queries>.*?</queries>',q,s,flags=re.S)
+          else:
+              s=s.replace('<application',q+'\n    <application',1)
+          open(p,'w').write(s)
+          PY
+
+      - name: Disable Android lint on release (lint tool crashes)
+        run: |
+          python3 - <<'PY'
+          import os
+          kts='android/app/build.gradle.kts'
+          gr='android/app/build.gradle'
+          if os.path.exists(kts):
+              s=open(kts).read()
+              s=s.replace('android {','android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }',1)
+              open(kts,'w').write(s)
+          else:
+              s=open(gr).read()
+              s=s.replace('android {','android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }',1)
+              open(gr,'w').write(s)
+          PY
+
+      - name: Turn off all lint tasks (Gradle init script)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/no-lint.gradle <<'EOG'
+          allprojects {
+            tasks.configureEach { t ->
+              if (t.name.startsWith('lint')) { t.enabled = false }
+            }
+          }
+          EOG
+          echo "init script written:"; cat ~/.gradle/init.d/no-lint.gradle
+
+      - name: Set up permanent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No keystore secret - building with debug key"; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/sabaar-release-key.p12
+          cat > android/key.properties <<EOP
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=sabaar
+          storeFile=sabaar-release-key.p12
+          EOP
+          python3 - <<'PY'
+          import os,re
+          kts='android/app/build.gradle.kts'
+          gr='android/app/build.gradle'
+          if os.path.exists(kts):
+              s=open(kts).read()
+              s='import java.util.Properties\nimport java.io.FileInputStream\n'+s
+              s=s.replace('android {','''val keyProps = Properties()
+          val keyFile = rootProject.file("key.properties")
+          if (keyFile.exists()) { keyProps.load(FileInputStream(keyFile)) }
+
+          android {''',1)
+              s=s.replace('buildTypes {','''signingConfigs {
+                  create("release") {
+                      keyAlias = keyProps["keyAlias"] as String
+                      keyPassword = keyProps["keyPassword"] as String
+                      storeFile = file(keyProps["storeFile"] as String)
+                      storePassword = keyProps["storePassword"] as String
+                      storeType = "PKCS12"
+                  }
+              }
+              buildTypes {''',1)
+              s=s.replace('signingConfig = signingConfigs.getByName("debug")','signingConfig = signingConfigs.getByName("release")')
+              open(kts,'w').write(s)
+          else:
+              s=open(gr).read()
+              s=s.replace('android {','''def keyProps = new Properties()
+          def keyFile = rootProject.file("key.properties")
+          if (keyFile.exists()) { keyProps.load(new FileInputStream(keyFile)) }
+
+          android {''',1)
+              s=s.replace('buildTypes {','''signingConfigs {
+                  release {
+                      keyAlias keyProps["keyAlias"]
+                      keyPassword keyProps["keyPassword"]
+                      storeFile file(keyProps["storeFile"])
+                      storePassword keyProps["storePassword"]
+                      storeType "PKCS12"
+                  }
+              }
+              buildTypes {''',1)
+              s=s.replace('signingConfig signingConfigs.debug','signingConfig signingConfigs.release')
+              open(gr,'w').write(s)
+          PY
+
       - run: flutter build apk --release
+
       - uses: actions/upload-artifact@v4
         with:
           name: sabaar-apk
