@@ -20,12 +20,6 @@ class Shell extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 350),
-                color: s.tab == 2 ? C.lime.withOpacity(0.16) : Colors.transparent,
-              ),
-            ),
-            Positioned.fill(
               child: IndexedStack(
                 index: s.tab,
                 children: const [DashboardPage(), ProjectsPage(), InvoicesPage()],
