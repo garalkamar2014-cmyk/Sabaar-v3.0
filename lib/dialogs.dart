@@ -34,7 +34,7 @@ Future<T?> showPopup<T>(BuildContext context, WidgetBuilder builder) {
           child: Container(
             color: const Color(0x331D2A4A),
             alignment: Alignment.center,
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 28, 14, 28) + mq.viewInsets,
+            padding: const EdgeInsets.fromLTRB(14, 28, 14, 28) + mq.viewInsets,
             child: GestureDetector(
               onTap: () {},
               child: Material(
