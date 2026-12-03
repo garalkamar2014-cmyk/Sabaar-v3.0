@@ -176,7 +176,6 @@ void thud() {
 BoxDecoration invoiceDeco([double radius = 25]) => BoxDecoration(
       color: Color.alphaBlend(C.tealSoft.withOpacity(0.55), const Color(0xEBFFFFFF)),
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: C.teal.withOpacity(0.45), width: 1.2),
     );
 
 BoxDecoration cardDeco([double radius = 25]) => BoxDecoration(
