@@ -1,0 +1,185 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+
+class Palette {
+  final String name;
+  final Color navy, teal, tealSoft, tealDeep, lime, limeSoft, limeBright, limeText, cream;
+  final Color hdr1, hdr2, hdr3, blobA, blobB, tabSel, tabUnsel;
+  const Palette({
+    required this.name,
+    required this.navy,
+    required this.teal,
+    required this.tealSoft,
+    required this.tealDeep,
+    required this.lime,
+    required this.limeSoft,
+    required this.limeBright,
+    required this.limeText,
+    required this.cream,
+    required this.hdr1,
+    required this.hdr2,
+    required this.hdr3,
+    required this.blobA,
+    required this.blobB,
+    required this.tabSel,
+    required this.tabUnsel,
+  });
+
+  factory Palette.derive(String name, Color navy, Color teal, Color lime) => Palette(
+        name: name,
+        navy: navy,
+        teal: teal,
+        tealSoft: _mix(teal, Colors.white, 0.30),
+        tealDeep: _mix(teal, navy, 0.22),
+        lime: lime,
+        limeSoft: _mix(lime, Colors.white, 0.65),
+        limeBright: _mix(lime, Colors.white, 0.50),
+        limeText: _mix(lime, Colors.white, 0.20),
+        cream: _mix(lime, Colors.white, 0.90),
+        hdr1: _mix(teal, Colors.white, 0.78),
+        hdr2: _mix(teal, Colors.white, 0.84),
+        hdr3: _mix(lime, Colors.white, 0.92),
+        blobA: _mix(teal, Colors.white, 0.55),
+        blobB: _mix(lime, Colors.white, 0.62),
+        tabSel: _mix(teal, const Color(0xFFD4D8DA), 0.30),
+        tabUnsel: _mix(teal, const Color(0xFFE0E4E4), 0.22),
+      );
+}
+
+/// Index 0 is the original Sabaar look, exactly as in the Figma design.
+final List<Palette> kPalettes = [
+  const Palette(
+    name: 'MINT',
+    navy: Color(0xFF1D2A4A),
+    teal: Color(0xFF4AD3B0),
+    tealSoft: Color(0xFF8DDCC6),
+    tealDeep: Color(0xFF62AF9D),
+    lime: Color(0xFFA6C93B),
+    limeSoft: Color(0xFFDDF29A),
+    limeBright: Color(0xFFE1FF78),
+    limeText: Color(0xFFC4E54A),
+    cream: Color(0xFFF3F1E4),
+    hdr1: Color(0xFFCCE6DD),
+    hdr2: Color(0xFFD7EBE4),
+    hdr3: Color(0xFFEBEDEA),
+    blobA: Color(0xFFAEE0CF),
+    blobB: Color(0xFFDCE6B4),
+    tabSel: Color(0xFFC3D6D5),
+    tabUnsel: Color(0xFFD3E1DE),
+  ),
+  Palette.derive('OCEAN', const Color(0xFF12294D), const Color(0xFF4AA8E8), const Color(0xFF7FD3E6)),
+  Palette.derive('SUNSET', const Color(0xFF3A2030), const Color(0xFFF28C6B), const Color(0xFFF2C14E)),
+  Palette.derive('LAVENDER', const Color(0xFF2A2450), const Color(0xFF9B8CF0), const Color(0xFFD7A8F0)),
+  Palette.derive('FOREST', const Color(0xFF1B3326), const Color(0xFF5CBF8A), const Color(0xFFC2D957)),
+  Palette.derive('GRAPHITE', const Color(0xFF222831), const Color(0xFF7AA2B8), const Color(0xFFBFC7CF)),
+];
+
+class C {
+  static Palette p = kPalettes[0];
+  static void apply(Palette x) => p = x;
+
+  // themed colours (change per space)
+  static Color get navy => p.navy;
+  static Color get teal => p.teal;
+  static Color get tealSoft => p.tealSoft;
+  static Color get tealDeep => p.tealDeep;
+  static Color get lime => p.lime;
+  static Color get limeSoft => p.limeSoft;
+  static Color get limeBright => p.limeBright;
+  static Color get limeText => p.limeText;
+  static Color get cream => p.cream;
+  static Color get hdr1 => p.hdr1;
+  static Color get hdr2 => p.hdr2;
+  static Color get hdr3 => p.hdr3;
+  static Color get blobA => p.blobA;
+  static Color get blobB => p.blobB;
+  static Color get tabSel => p.tabSel;
+  static Color get tabUnsel => p.tabUnsel;
+
+  // fixed colours
+  static const ink = Color(0xFF2F3630);
+  static const bg = Color(0xFFEDEDED);
+  static const muted = Color(0xFF7C8590);
+  static const navInactive = Color(0xFF9AA3B0);
+  static const popup = Color(0xFFFFFFFF);
+  static const popupCell = Color(0xFFF0F1F2);
+  static const popupInk = Color(0xFF2F3630);
+  static const red = Color(0xFFE5534B);
+  static const amber = Color(0xFFF2C14E);
+  static const dark = Color(0xFF2B2B2B);
+}
+
+TextStyle inter(
+  double size, {
+  FontWeight w = FontWeight.w400,
+  Color? color,
+  double? ls,
+  double? h,
+  TextDecoration? deco,
+}) =>
+    TextStyle(
+      // Arabic uses the phone's own font; Inter has no Arabic letters
+      fontFamily: kLang == 'ar' ? null : 'Inter',
+      fontSize: size,
+      fontWeight: w,
+      color: color ?? C.navy,
+      // letter spacing would break the joined Arabic letters
+      letterSpacing: kLang == 'ar' ? null : ls,
+      height: h,
+      decoration: deco,
+    );
+
+/// 'en' or 'ar'. Set by AppState.
+String kLang = 'en';
+
+const _enShort = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const _enFull = [
+  'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+  'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'
+];
+const _arMonths = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+];
+List<String> get monthShort => kLang == 'ar' ? _arMonths : _enShort;
+List<String> get monthFull => kLang == 'ar' ? _arMonths : _enFull;
+
+String dPill(DateTime d) => kLang == 'ar'
+    ? '${d.day} ${_arMonths[d.month - 1]} ${d.year}'
+    : '${_enShort[d.month - 1]} ${d.day.toString().padLeft(2, '0')}, ${d.year}';
+
+String money(double v) {
+  final s = v.round().toString();
+  final b = StringBuffer();
+  for (int i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
+// app-wide settings mirrored here so widgets can read them without a context
+String kCurrency = 'EGP';
+bool kHaptics = true;
+
+void tick() {
+  if (kHaptics) HapticFeedback.selectionClick();
+}
+
+void thud() {
+  if (kHaptics) HapticFeedback.mediumImpact();
+}
+
+/// Invoice cards: tinted with the space theme so they stand apart from the grey project cards.
+BoxDecoration invoiceDeco([double radius = 25]) => BoxDecoration(
+      color: Color.alphaBlend(C.tealSoft.withOpacity(0.55), const Color(0xEBFFFFFF)),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: C.teal.withOpacity(0.45), width: 1.2),
+    );
+
+BoxDecoration cardDeco([double radius = 25]) => BoxDecoration(
+      color: const Color(0xD6D6D9DB),
+      borderRadius: BorderRadius.circular(radius),
+    );

@@ -1,0 +1,337 @@
+// English / Arabic support.
+//
+// `Text` here shadows Flutter's Text: every string shown in the app goes through tr(),
+// which looks it up in the Arabic table when the app language is Arabic.
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
+import 'theme.dart';
+
+bool get isAr => kLang == 'ar';
+
+/// Marks every widget dirty so const widgets pick up a language change too.
+void rebuildAll() {
+  void visit(Element e) {
+    e.markNeedsBuild();
+    e.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  });
+}
+
+/// Translates [s] when the app is in Arabic. Unknown strings (names, numbers...) pass through.
+String tr(String s) {
+  if (kLang != 'ar' || s.isEmpty) return s;
+  final hit = _ar[s];
+  if (hit != null) return hit;
+  final t = s.trim();
+  if (t.isEmpty) return s;
+  final lead = s.substring(0, s.indexOf(t));
+  final trail = s.substring(s.indexOf(t) + t.length);
+  final h2 = _ar[t];
+  if (h2 != null) return '$lead$h2$trail';
+  for (final p in _patterns) {
+    final m = p.re.firstMatch(t);
+    if (m != null) {
+      var out = p.ar;
+      for (int i = 1; i <= m.groupCount; i++) {
+        out = out.replaceFirst('{}', tr(m.group(i) ?? ''));
+      }
+      return '$lead$out$trail';
+    }
+  }
+  return s;
+}
+
+class _Pat {
+  final RegExp re;
+  final String ar;
+  _Pat(this.re, this.ar);
+}
+
+final List<_Pat> _patterns = [
+  for (final e in (_arTemplates.entries.toList()..sort((a, b) => b.key.length.compareTo(a.key.length))))
+    _Pat(RegExp('^${RegExp.escape(e.key).replaceAll(RegExp.escape('{}'), '(.+?)')}\$', dotAll: true), e.value),
+];
+
+InlineSpan _trSpan(InlineSpan s) {
+  if (s is TextSpan) {
+    return TextSpan(
+      text: s.text == null ? null : tr(s.text!),
+      children: s.children?.map(_trSpan).toList(),
+      style: s.style,
+      recognizer: s.recognizer,
+      semanticsLabel: s.semanticsLabel,
+    );
+  }
+  return s;
+}
+
+class Text extends StatelessWidget {
+  final String? data;
+  final InlineSpan? span;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextDirection? textDirection;
+  final bool? softWrap;
+
+  const Text(String this.data, {super.key, this.style, this.textAlign, this.maxLines, this.overflow, this.textDirection, this.softWrap}) : span = null;
+
+  const Text.rich(InlineSpan this.span, {super.key, this.style, this.textAlign, this.maxLines, this.overflow, this.textDirection, this.softWrap}) : data = null;
+
+  @override
+  Widget build(BuildContext context) {
+    if (span != null) {
+      return m.Text.rich(_trSpan(span!), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow, textDirection: textDirection, softWrap: softWrap);
+    }
+    return m.Text(tr(data!), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow, textDirection: textDirection, softWrap: softWrap);
+  }
+}
+
+// ───────────────────────── Arabic table ─────────────────────────
+const Map<String, String> _ar = {
+  // navigation / pages
+  'TODAY': 'اليوم',
+  'UPCOMING': 'القادمة',
+  'OVERDUE': 'المتأخرة',
+  'INVOICES': 'الفواتير',
+  'INVOICE': 'فاتورة',
+  'PROJECTS': 'المشاريع',
+  'TASKS': 'المهام',
+  'SPACES': 'المساحات',
+  'CLIENTS': 'العملاء',
+  'PROFILE': 'الملف الشخصي',
+  'SETTINGS': 'الإعدادات',
+  'TRASH': 'المحذوفات',
+  'BACKUP': 'النسخ الاحتياطي',
+  'SWITCH SPACES': 'تبديل المساحات',
+  'CALENDAR': 'التقويم',
+  'SELECT DATE': 'اختر التاريخ',
+  'NOTES': 'الملاحظات',
+  // dashboard
+  'TASKS PROGRESS': 'تقدم المهام',
+  'DONE': 'منجز',
+  'PENDING': 'معلّق',
+  'UNPAID INVOICES': 'فواتير غير مدفوعة',
+  'PENDING INVOICES': 'فواتير معلّقة',
+  'PENDING\nINVOICES': 'فواتير\nمعلّقة',
+  'Nothing due today.': 'لا شيء مستحق اليوم.',
+  'No upcoming tasks.': 'لا توجد مهام قادمة.',
+  'Nothing overdue. Nice.': 'لا شيء متأخر. أحسنت.',
+  'No invoices yet.': 'لا توجد فواتير بعد.',
+  'NOTHING HERE': 'لا شيء هنا',
+  // statuses
+  'ACTIVE': 'نشط',
+  'ON HOLD': 'متوقف',
+  'COMPLETED': 'مكتمل',
+  'UNPAID': 'غير مدفوعة',
+  'PAID': 'مدفوعة',
+  'DUE TODAY': 'مستحق اليوم',
+  'OVERDUE ': 'متأخرة ',
+  'DAY': 'يوم',
+  'DAYS': 'أيام',
+  'INVOICED': 'مفوتَرة',
+  'NOT INVOICED': 'غير مفوتَرة',
+  'LOW': 'منخفضة',
+  'NORMAL': 'عادية',
+  'URGENT': 'عاجلة',
+  'CLIENT NAME': 'اسم العميل',
+  'NO CLIENT': 'بدون عميل',
+  'CLIENT': 'العميل',
+  // plus menu / actions
+  'AI\nMODE': 'الذكاء\nالاصطناعي',
+  'NEW\nINVOICE': 'فاتورة\nجديدة',
+  'NEW\nPROJECT': 'مشروع\nجديد',
+  'NEW\nSPACE': 'مساحة\nجديدة',
+  'NEW SPACE': 'مساحة جديدة',
+  'ADD\nTASK': 'إضافة\nمهمة',
+  'CREATE\nINVOICE': 'إنشاء\nفاتورة',
+  'CANCEL\nPROJECT': 'إلغاء\nالمشروع',
+  'VIEW\nPROJECT': 'عرض\nالمشروع',
+  'RESCHEDULE\nTASK': 'تغيير\nالموعد',
+  'MARK AS\nDONE': 'تحديد\nكمنجزة',
+  'MARK AS\nPENDING': 'تحديد\nكمعلّقة',
+  'MARK AS\nPAID': 'تحديد\nكمدفوعة',
+  'MARK AS\nUNPAID': 'تحديد\nكغير مدفوعة',
+  'DELETE\nTASK': 'حذف\nالمهمة',
+  'DELETE\nINVOICE': 'حذف\nالفاتورة',
+  'EDIT\nINVOICE': 'تعديل\nالفاتورة',
+  'SAVE\nINVOICE': 'حفظ\nالفاتورة',
+  'SEND\nINVOICE': 'إرسال\nالفاتورة',
+  'DOWNLOAD\nAS PDF': 'تحميل\nPDF',
+  'CANCEL PROJECT': 'إلغاء المشروع',
+  '+ ADD TASK': '+ إضافة مهمة',
+  '+ ADD NOTES': '+ إضافة ملاحظات',
+  '+ NEW CLIENT': '+ عميل جديد',
+  'ADD TASK': 'إضافة مهمة',
+  // buttons
+  'SAVE': 'حفظ',
+  'CANCEL': 'إلغاء',
+  'DELETE': 'حذف',
+  'CREATE': 'إنشاء',
+  'KEEP IT': 'إبقاؤه',
+  'CONTINUE': 'متابعة',
+  'EMPTY': 'إفراغ',
+  'DELETE ALL': 'حذف الكل',
+  'DELETE FOREVER': 'حذف نهائي',
+  'RESTORE': 'استعادة',
+  'REMOVE PHOTO': 'إزالة الصورة',
+  'BACK UP NOW': 'نسخ احتياطي الآن',
+  'PICK A PROJECT': 'اختر مشروعاً',
+  // project / task popups
+  'PROJECT NAME': 'اسم المشروع',
+  'TASK NAME': 'اسم المهمة',
+  'NEW NOTE': 'ملاحظة جديدة',
+  'EDIT NOTE': 'تعديل الملاحظة',
+  'Leave empty to delete this note': 'اتركها فارغة لحذف الملاحظة',
+  'Write some notes': 'اكتب بعض الملاحظات',
+  'Write a description ...': 'اكتب وصفاً ...',
+  'New Project': 'مشروع جديد',
+  'New Task': 'مهمة جديدة',
+  'Status': 'الحالة',
+  'Priority': 'الأولوية',
+  'Due': 'الاستحقاق',
+  'Price': 'السعر',
+  'Description': 'الوصف',
+  'PRICE': 'السعر',
+  'Cancel this project?': 'إلغاء هذا المشروع؟',
+  'Delete this task?': 'حذف هذه المهمة؟',
+  'Delete this invoice?': 'حذف هذه الفاتورة؟',
+  'Delete this client?': 'حذف هذا العميل؟',
+  'Delete this space?': 'حذف هذه المساحة؟',
+  'Delete this backup?': 'حذف هذه النسخة؟',
+  'Move to trash?': 'نقل إلى المحذوفات؟',
+  'Delete for good?': 'حذف نهائي؟',
+  'Empty the trash?': 'إفراغ المحذوفات؟',
+  'Empty this space?': 'إفراغ هذه المساحة؟',
+  'Delete everything?': 'حذف كل شيء؟',
+  'Are you sure?': 'هل أنت متأكد؟',
+  'Restore this backup?': 'استعادة هذه النسخة؟',
+  'This cannot be undone.': 'لا يمكن التراجع عن هذا.',
+  'This removes all your data from this phone.': 'سيؤدي هذا إلى حذف كل بياناتك من هذا الهاتف.',
+  'You need at least one space.': 'تحتاج إلى مساحة واحدة على الأقل.',
+  'Finish some tasks first. Only finished tasks are invoiced.': 'أنهِ بعض المهام أولاً. تُفوتَر المهام المنتهية فقط.',
+  'Create a project first in this space': 'أنشئ مشروعاً أولاً في هذه المساحة',
+  'AI mode is coming soon': 'وضع الذكاء الاصطناعي قريباً',
+  // invoice
+  'INVOICE NUMBER:': 'رقم الفاتورة:',
+  'No.': 'م',
+  'COUNT': 'العدد',
+  'UNIT\nPRICE': 'سعر\nالوحدة',
+  'TOTAL\nPRICE': 'السعر\nالإجمالي',
+  'City, Country': 'المدينة، الدولة',
+  'City, country': 'المدينة، الدولة',
+  '+XXX XX XXX XXXX': '+XXX XX XXX XXXX',
+  'No email app found on this phone': 'لا يوجد تطبيق بريد على هذا الهاتف',
+  'CLIENT EMAIL': 'بريد العميل',
+  // clients
+  'NEW CLIENT': 'عميل جديد',
+  'EDIT CLIENT': 'تعديل العميل',
+  'Client name': 'اسم العميل',
+  'Email': 'البريد الإلكتروني',
+  'EMAIL': 'البريد الإلكتروني',
+  'PHONE': 'الهاتف',
+  'Phone': 'الهاتف',
+  'CITY, COUNTRY': 'المدينة، الدولة',
+  'Tap to add': 'اضغط للإضافة',
+  // profile
+  'FULL NAME': 'الاسم الكامل',
+  'Full name': 'الاسم الكامل',
+  'JOB TITLE': 'المسمى الوظيفي',
+  'Job title': 'المسمى الوظيفي',
+  'These details appear on the invoices you send.': 'تظهر هذه البيانات على الفواتير التي ترسلها.',
+  'Could not open the gallery': 'تعذّر فتح المعرض',
+  // spaces
+  'Space name': 'اسم المساحة',
+  'MY WORKSPACE': 'مساحة عملي',
+  'THEME': 'السمة',
+  'MINT': 'نعناعي',
+  'OCEAN': 'محيطي',
+  'SUNSET': 'غروب',
+  'LAVENDER': 'لافندر',
+  'FOREST': 'غابة',
+  'GRAPHITE': 'جرافيت',
+  // settings
+  'THIS SPACE': 'هذه المساحة',
+  'ALL SPACES': 'كل المساحات',
+  'DATA': 'البيانات',
+  'ABOUT': 'حول',
+  'LANGUAGE': 'اللغة',
+  'Language': 'اللغة',
+  'English': 'English',
+  'العربية': 'العربية',
+  'Currency': 'العملة',
+  'CURRENCY': 'العملة',
+  'Used on all projects and invoices': 'تُستخدم في كل المشاريع والفواتير',
+  'Payment terms': 'شروط الدفع',
+  'PAYMENT TERMS': 'شروط الدفع',
+  'Default due date of new invoices': 'موعد استحقاق الفواتير الجديدة',
+  'ON RECEIPT': 'عند الاستلام',
+  'Overdue alerts': 'تنبيهات التأخير',
+  'Show a reminder on Today when something is overdue': 'عرض تذكير في صفحة اليوم عند وجود تأخير',
+  'Haptic feedback': 'الاهتزاز عند اللمس',
+  'Soft vibration on taps': 'اهتزاز خفيف عند الضغط',
+  'Currency, payment terms and alerts belong to this space only. Switch spaces to set them for another one.': 'العملة وشروط الدفع والتنبيهات خاصة بهذه المساحة فقط. بدّل المساحة لضبطها لمساحة أخرى.',
+  'Empty this space': 'إفراغ هذه المساحة',
+  'Delete everything': 'حذف كل شيء',
+  'Spaces, projects, clients, invoices, backups and profile': 'المساحات والمشاريع والعملاء والفواتير والنسخ والملف الشخصي',
+  'Space emptied': 'تم إفراغ المساحة',
+  'Sabaar': 'صبار',
+  'Version 1.3.0': 'الإصدار 1.3.0',
+  // trash / backup
+  'Weekly automatic backup': 'نسخ احتياطي أسبوعي تلقائي',
+  'Keeps your last 5 automatic backups': 'يحتفظ بآخر 5 نسخ تلقائية',
+  'Backup saved on this phone': 'تم حفظ النسخة على هذا الهاتف',
+  'Backup restored': 'تمت استعادة النسخة',
+  'Backups are stored on this phone. Swipe a backup to delete it.': 'النسخ محفوظة على هذا الهاتف. اسحب النسخة لحذفها.',
+  'Your current data will be replaced by this backup. Back up first if you want to keep it.': 'ستُستبدل بياناتك الحالية بهذه النسخة. خذ نسخة أولاً إن أردت الاحتفاظ بها.',
+  'AUTO': 'تلقائية',
+  'MANUAL': 'يدوية',
+  'AM': 'ص',
+  'PM': 'م',
+  // weekdays
+  'SAT': 'سبت',
+  'SUN': 'أحد',
+  'MON': 'إثن',
+  'TUE': 'ثلا',
+  'WED': 'أرب',
+  'THU': 'خمي',
+  'FRI': 'جمع',
+};
+
+const Map<String, String> _arTemplates = {
+  '{} CLIENT': '{} عميل',
+  '{} CLIENTS': '{} عملاء',
+  '{} BACKUP ON THIS PHONE': '{} نسخة على هذا الهاتف',
+  '{} BACKUPS ON THIS PHONE': '{} نسخ على هذا الهاتف',
+  '{} DAYS': '{} يوم',
+  'KEPT FOR {} DAYS': 'تُحفظ {} يوماً',
+  '{}  ·  {} DAYS LEFT': '{}  ·  متبقي {} يوم',
+  '+ {} MORE': '+ {} أخرى',
+  '{} OVERDUE TASK': '{} مهمة متأخرة',
+  '{} OVERDUE TASKS': '{} مهام متأخرة',
+  '{} OVERDUE INVOICE': '{} فاتورة متأخرة',
+  '{} OVERDUE INVOICES': '{} فواتير متأخرة',
+  'DUE {}': 'مستحقة {}',
+  'TOTAL: {}': 'الإجمالي: {}',
+  'TOTAL\n{}': 'إجمالي\n{}',
+  'TEL: {}': 'هاتف: {}',
+  'Theme: {}': 'السمة: {}',
+  '{}  ·  {} PROJECTS  ·  {} INVOICES  ·  {} KB': '{}  ·  {} مشاريع  ·  {} فواتير  ·  {} ك.ب',
+  'Delete every project and invoice in "{}"': 'حذف كل المشاريع والفواتير في "{}"',
+  'All projects, tasks and invoices in "{}" will be deleted for good.': 'سيتم حذف كل المشاريع والمهام والفواتير في "{}" نهائياً.',
+  'All {} projects in the trash will be deleted for good.': 'سيتم حذف كل المشاريع ({}) الموجودة في المحذوفات نهائياً.',
+  '"{}" moves to the Trash and is deleted for good after {} days.': 'سيُنقل "{}" إلى المحذوفات ويُحذف نهائياً بعد {} يوماً.',
+  '"{}" with its tasks and invoices will be gone for good.': 'سيُحذف "{}" مع مهامه وفواتيره نهائياً.',
+  'The project moves to the Trash and is deleted for good after {} days.': 'سيُنقل المشروع إلى المحذوفات ويُحذف نهائياً بعد {} يوماً.',
+  'Deleted projects stay here for {} days, then they are removed automatically.': 'تبقى المشاريع المحذوفة هنا {} يوماً ثم تُزال تلقائياً.',
+  'Invoice {} will be permanently deleted. This cannot be undone.': 'سيتم حذف الفاتورة {} نهائياً. لا يمكن التراجع عن هذا.',
+  'Invoice {} will be permanently deleted. Its tasks go back to "not invoiced".': 'سيتم حذف الفاتورة {} نهائياً. ستعود مهامها إلى "غير مفوتَرة".',
+  'This will permanently delete "{}" with all of its projects, tasks, notes and invoices. This cannot be undone.': 'سيتم حذف "{}" نهائياً مع كل مشاريعه ومهامه وملاحظاته وفواتيره. لا يمكن التراجع عن هذا.',
+  'This will permanently remove "{}" from the project.': 'سيتم حذف "{}" نهائياً من المشروع.',
+  'Projects of "{}" will stay but lose their client details.': 'ستبقى مشاريع "{}" لكنها ستفقد بيانات العميل.',
+  'The backup from {} will be deleted.': 'سيتم حذف النسخة بتاريخ {}.',
+};

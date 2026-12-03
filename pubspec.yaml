@@ -1,7 +1,7 @@
 name: sabaar
 description: SABAAR - project, task and invoice manager for freelancers
 publish_to: 'none'
-version: 1.2.0+3
+version: 1.3.0+4
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -53,3 +53,5 @@ flutter:
     - assets/fonts/Inter-Light.ttf
     - assets/fonts/Inter-Regular.ttf
     - assets/fonts/Inter-Bold.ttf
+    - assets/fonts/NotoNaskhArabic-Regular.ttf
+    - assets/fonts/NotoNaskhArabic-Bold.ttf
