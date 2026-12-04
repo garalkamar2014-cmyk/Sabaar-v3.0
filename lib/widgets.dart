@@ -641,7 +641,7 @@ class StatTabs extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerEnd,
                 child: Text(
-                  '${t.a}\n${t.b}',
+                  '${tr(t.a)}\n${tr(t.b)}',
                   textAlign: TextAlign.end,
                   style: inter(8.5, w: FontWeight.w700, color: on ? C.ink : C.ink.withOpacity(0.5), h: 1.25),
                 ),

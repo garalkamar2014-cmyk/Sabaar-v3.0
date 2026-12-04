@@ -149,7 +149,7 @@ class InvoiceCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: left)),
-                Pill('${money(inv.total)} $kCurrency', bg: C.lime, fg: C.ink),
+                Pill('${money(inv.total)} ${inv.cur}', bg: C.lime, fg: C.ink),
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
@@ -252,7 +252,7 @@ class InvChip extends StatelessWidget {
                     child: FittedBox(
                       child: Text.rich(TextSpan(children: [
                         TextSpan(text: money(inv.total), style: inter(18, w: FontWeight.w500, color: C.ink)),
-                        TextSpan(text: ' $kCurrency', style: inter(9, color: C.ink)),
+                        TextSpan(text: ' ${inv.cur}', style: inter(9, color: C.ink)),
                       ])),
                     ),
                   ),

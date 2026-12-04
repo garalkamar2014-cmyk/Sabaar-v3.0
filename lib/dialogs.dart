@@ -670,17 +670,51 @@ class _TaskPanelState extends State<_TaskPanel> {
             children: [
               _label('Price'),
               const SizedBox(height: 5),
-              GestureDetector(
-                onTap: () async {
-                  final r = await promptText(context,
-                      title: 'PRICE', initial: t.price == 0 ? '' : t.price.toStringAsFixed(0), keyboard: TextInputType.number);
-                  if (r != null) {
-                    t.price = double.tryParse(r.replaceAll(',', '')) ?? t.price;
-                    s.touch();
-                  }
-                },
-                child: Pill('${money(t.price)} $kCurrency', bg: C.limeBright, fg: C.navy, size: 10),
-              ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                GestureDetector(
+                  onTap: () async {
+                    final r = await showPopup<String>(
+                      context,
+                      (ctx) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('CURRENCY', style: inter(24, w: FontWeight.w300)),
+                          const SizedBox(height: 14),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            for (final c in kCurrencies)
+                              GestureDetector(
+                                onTap: () => Navigator.pop(ctx, c),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                                  decoration: BoxDecoration(color: c == t.cur ? C.teal : C.popupCell, borderRadius: BorderRadius.circular(14)),
+                                  child: Text(c, style: inter(12, w: FontWeight.w700, color: C.popupInk)),
+                                ),
+                              ),
+                          ]),
+                        ],
+                      ),
+                    );
+                    if (r != null) {
+                      t.currency = r == kCurrency ? '' : r;
+                      s.touch();
+                    }
+                  },
+                  child: Pill(t.cur, bg: C.tealDeep, fg: C.navy, size: 10),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () async {
+                    final r = await promptText(context,
+                        title: 'PRICE', initial: t.price == 0 ? '' : t.price.toStringAsFixed(0), keyboard: TextInputType.number);
+                    if (r != null) {
+                      t.price = double.tryParse(r.replaceAll(',', '')) ?? t.price;
+                      s.touch();
+                    }
+                  },
+                  child: Pill(money(t.price), bg: C.limeBright, fg: C.navy, size: 10),
+                ),
+              ]),
             ],
           ),
         ]),
@@ -951,7 +985,7 @@ class _InvoicePanelState extends State<_InvoicePanel> {
                 },
                 child: Pill(dPill(inv.due), bg: C.lime, fg: C.navy, size: 10, hPad: 16),
               ),
-              Pill('TOTAL: ${money(inv.total)} $kCurrency', bg: C.navy, fg: Colors.white, size: 10, hPad: 16),
+              Pill('TOTAL: ${money(inv.total)} ${inv.cur}', bg: C.navy, fg: Colors.white, size: 10, hPad: 16),
             ]),
           ]),
         ),
@@ -1021,8 +1055,8 @@ Future<void> _sendByEmail(BuildContext context, AppState s, Invoice inv, Project
   final ar = kLang == 'ar';
   final subject = ar ? 'فاتورة ${inv.code} - ${p.name}' : 'Invoice ${inv.code} - ${p.name}';
   final body = ar
-      ? 'مرحباً ${p.client}،\n\nمرفق فاتورة ${inv.code} بمبلغ ${money(inv.total)} $kCurrency.\nتاريخ الاستحقاق: ${dPill(inv.due)}.\n\nشكراً لك،\n${s.profile.name}'
-      : 'Hello ${p.client},\n\nPlease find invoice ${inv.code} for ${money(inv.total)} $kCurrency.\nDue date: ${dPill(inv.due)}.\n\nThank you,\n${s.profile.name}';
+      ? 'مرحباً ${p.client}،\n\nمرفق فاتورة ${inv.code} بمبلغ ${money(inv.total)} ${inv.cur}.\nتاريخ الاستحقاق: ${dPill(inv.due)}.\n\nشكراً لك،\n${s.profile.name}'
+      : 'Hello ${p.client},\n\nPlease find invoice ${inv.code} for ${money(inv.total)} ${inv.cur}.\nDue date: ${dPill(inv.due)}.\n\nThank you,\n${s.profile.name}';
   final uri = Uri.parse('mailto:$email?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}');
   var ok = false;
   try {

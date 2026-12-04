@@ -120,16 +120,19 @@ TextStyle inter(
   TextDecoration? deco,
 }) =>
     TextStyle(
-      // Arabic uses the phone's own font; Inter has no Arabic letters
-      fontFamily: kLang == 'ar' ? null : 'Inter',
+      // Arabic uses Baloo Bhaijaan 2 (it also covers Latin letters and digits)
+      fontFamily: kLang == 'ar' ? 'BalooBhaijaan2' : 'Inter',
       fontSize: size,
       fontWeight: w,
       color: color ?? C.navy,
       // letter spacing would break the joined Arabic letters
       letterSpacing: kLang == 'ar' ? null : ls,
-      height: h,
+      height: kLang == 'ar' ? (h ?? 1.25) : h,
+      leadingDistribution: kLang == 'ar' ? TextLeadingDistribution.even : null,
       decoration: deco,
     );
+
+const List<String> kCurrencies = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'CAD', 'AUD'];
 
 /// 'en' or 'ar'. Set by AppState.
 String kLang = 'en';

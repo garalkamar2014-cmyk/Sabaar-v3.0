@@ -7,8 +7,6 @@ import '../widgets.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
 
-const _currencies = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'CAD', 'AUD'];
-
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -22,7 +20,7 @@ class SettingsPage extends StatelessWidget {
           Text('CURRENCY', style: inter(24, w: FontWeight.w300)),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final c in _currencies)
+            for (final c in kCurrencies)
               GestureDetector(
                 onTap: () => Navigator.pop(ctx, c),
                 child: Container(

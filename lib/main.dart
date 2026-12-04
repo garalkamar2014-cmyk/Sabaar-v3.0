@@ -34,8 +34,8 @@ class SabaarApp extends StatelessWidget {
         ),
         theme: ThemeData(
           useMaterial3: true,
-          // Arabic uses the phone's own font
-          fontFamily: lang == 'ar' ? null : 'Inter',
+          // Arabic uses Baloo Bhaijaan 2
+          fontFamily: lang == 'ar' ? 'BalooBhaijaan2' : 'Inter',
           scaffoldBackgroundColor: C.bg,
           colorScheme: ColorScheme.fromSeed(seedColor: C.navy),
         ),

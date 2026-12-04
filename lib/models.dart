@@ -28,6 +28,8 @@ class Task {
   String desc;
   double price;
   bool invoiced;
+  String currency; // '' = the space currency
+  String get cur => currency.isEmpty ? kCurrency : currency;
   Task({
     required this.id,
     required this.name,
@@ -37,11 +39,13 @@ class Task {
     this.desc = '',
     this.price = 0,
     this.invoiced = false,
+    this.currency = '',
   });
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
+        'cur': currency,
         'done': done,
         'due': due.millisecondsSinceEpoch,
         'prio': prio.index,
@@ -59,6 +63,7 @@ class Task {
         desc: (j['desc'] ?? '') as String,
         price: (j['price'] as num).toDouble(),
         invoiced: (j['invoiced'] ?? false) as bool,
+        currency: (j['cur'] ?? '') as String,
       );
 }
 
@@ -83,6 +88,8 @@ class Invoice {
   DateTime due;
   bool paid;
   List<Line> lines;
+  String currency; // '' = the space currency
+  String get cur => currency.isEmpty ? kCurrency : currency;
   Invoice({
     required this.id,
     required this.number,
@@ -91,6 +98,7 @@ class Invoice {
     required this.due,
     this.paid = false,
     required this.lines,
+    this.currency = '',
   });
   double get total => lines.fold(0.0, (a, l) => a + l.total);
   String get code => '#${number.toString().padLeft(4, '0')}';
@@ -102,6 +110,7 @@ class Invoice {
         'spaceId': spaceId,
         'due': due.millisecondsSinceEpoch,
         'paid': paid,
+        'cur': currency,
         'lines': lines.map((l) => l.toJson()).toList(),
       };
 
@@ -113,6 +122,7 @@ class Invoice {
         due: _dt(j['due']),
         paid: j['paid'] as bool,
         lines: (j['lines'] as List).map((e) => Line.fromJson(e as Map<String, dynamic>)).toList(),
+        currency: (j['cur'] ?? '') as String,
       );
 }
 
@@ -510,7 +520,9 @@ class AppState extends ChangeNotifier {
       unpaid.where((i) => !dayOf(i.due).isAfter(today)).toList()..sort((a, b) => a.due.compareTo(b.due));
 
   double get overdueTotal => overdue.fold(0.0, (a, i) => a + i.total);
-  double get unpaidTotal => unpaid.fold(0.0, (a, i) => a + i.total);
+  /// Total of unpaid invoices in the space currency (other currencies are counted in unpaidOther).
+  double get unpaidTotal => unpaid.where((i) => i.cur == kCurrency).fold(0.0, (a, i) => a + i.total);
+  int get unpaidOther => unpaid.where((i) => i.cur != kCurrency).length;
 
   int get nextInvoiceNo => allInvoices.where((i) => i.spaceId == currentSpace).fold<int>(0, (a, i) => math.max(a, i.number)) + 1;
 
@@ -627,8 +639,11 @@ class AppState extends ChangeNotifier {
   /// Builds an invoice from every finished task that has not been invoiced yet.
   /// Returns null when there is nothing to invoice.
   Invoice? newInvoice(Project p) {
-    final ready = p.tasks.where((t) => t.done && !t.invoiced).toList();
-    if (ready.isEmpty) return null;
+    final all = p.tasks.where((t) => t.done && !t.invoiced).toList();
+    if (all.isEmpty) return null;
+    // one invoice has one currency: tasks in other currencies wait for the next invoice
+    final cur = all.any((t) => t.cur == kCurrency) ? kCurrency : all.first.cur;
+    final ready = all.where((t) => t.cur == cur).toList();
     for (final t in ready) {
       t.invoiced = true;
     }
@@ -638,6 +653,7 @@ class AppState extends ChangeNotifier {
       projectId: p.id,
       spaceId: p.spaceId,
       due: today.add(Duration(days: dueDays)),
+      currency: cur,
       lines: ready.map((t) => Line(t.name.toUpperCase(), 1, t.price, taskId: t.id)).toList(),
     );
     allInvoices.add(inv);

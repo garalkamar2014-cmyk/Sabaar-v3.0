@@ -114,7 +114,7 @@ class DashboardPage extends StatelessWidget {
             child: FittedBox(
               child: Text.rich(TextSpan(children: [
                 WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: CountUp(s.unpaidTotal, asMoney: true, style: inter(18, w: FontWeight.w700, color: C.ink))),
-                TextSpan(text: ' $kCurrency', style: inter(9, color: C.ink)),
+                TextSpan(text: s.unpaidOther > 0 ? ' $kCurrency  +${s.unpaidOther}' : ' $kCurrency', style: inter(9, color: C.ink)),
               ])),
             ),
           ),

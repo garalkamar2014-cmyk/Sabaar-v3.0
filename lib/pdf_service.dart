@@ -1,148 +1,245 @@
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:pdf/pdf.dart';
+import 'dart:ui' as ui;
+import 'dart:ui' show Canvas, Color, Offset, Paint, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
+import 'package:flutter/painting.dart';
+import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'models.dart';
 import 'l10n.dart' show tr, isAr;
-import 'theme.dart' show money, dPill, kCurrency;
+import 'theme.dart' show money, dPill;
 
+/// The invoice is drawn with Flutter's own text engine (the same fonts and
+/// Arabic shaping as the app) and placed in the PDF as a sharp image.
+/// This keeps Arabic letters joined correctly and the pills perfectly round.
 class PdfService {
-  static const _navy = PdfColor.fromInt(0xFF1D2A4A);
-  static const _lime = PdfColor.fromInt(0xFFA6C93B);
-  static const _cell = PdfColor.fromInt(0xFFEAEAEA);
-  static const _ink = PdfColor.fromInt(0xFF2B2B2B);
+  static const _navy = Color(0xFF1D2A4A);
+  static const _lime = Color(0xFFA6C93B);
+  static const _cell = Color(0xFFEAEAEA);
+  static const _ink = Color(0xFF2B2B2B);
+
+  static const double _w = 430;
+  static const double _m = 30; // page margin
+  static const double _k = 4; // render scale
 
   static Future<void> share(Invoice inv, Project p, Profile me) async {
     final ar = isAr;
-    final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/Inter-Regular.ttf'));
-    final light = pw.Font.ttf(await rootBundle.load('assets/fonts/Inter-Light.ttf'));
-    final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Inter-Bold.ttf'));
-    // Inter has no Arabic letters: Noto Naskh Arabic is used for Arabic text
-    final arReg = pw.Font.ttf(await rootBundle.load('assets/fonts/NotoNaskhArabic-Regular.ttf'));
-    final arBold = pw.Font.ttf(await rootBundle.load('assets/fonts/NotoNaskhArabic-Bold.ttf'));
+    final family = ar ? 'BalooBhaijaan2' : 'Inter';
+    final dir = ar ? TextDirection.rtl : TextDirection.ltr;
 
-    pw.TextStyle ts(double s, {pw.Font? f, PdfColor c = _ink}) => pw.TextStyle(
-          font: f ?? regular,
-          fontFallback: [f == bold ? arBold : arReg],
-          fontSize: s,
-          color: c,
-        );
+    // mirrors an x-range for right-to-left pages
+    double mx(double x, double w) => ar ? _w - x - w : x;
 
-    final dir = ar ? pw.TextDirection.rtl : pw.TextDirection.ltr;
-    pw.Widget tx(String t, pw.TextStyle st, {pw.TextAlign? align}) => pw.Text(tr(t), style: st, textDirection: dir, textAlign: align);
-    List<pw.Widget> order(List<pw.Widget> l) => ar ? l.reversed.toList() : l;
-    final startAlign = ar ? pw.CrossAxisAlignment.end : pw.CrossAxisAlignment.start;
-    final endAlign = ar ? pw.CrossAxisAlignment.start : pw.CrossAxisAlignment.end;
-
-    // fixed height with radius = half the height, so the ends are perfectly round
-    pw.Widget pill(String t, PdfColor bg, PdfColor fg) => pw.Container(
-          height: 22,
-          padding: const pw.EdgeInsets.symmetric(horizontal: 14),
-          alignment: pw.Alignment.center,
-          decoration: pw.BoxDecoration(color: bg, borderRadius: pw.BorderRadius.circular(11)),
-          child: tx(t, ts(8.5, f: bold, c: fg)),
-        );
-
-    pw.Widget cell(String t, {bool left = false}) => pw.SizedBox(
-          height: 22,
-          child: pw.Align(
-            alignment: left ? (ar ? pw.Alignment.centerRight : pw.Alignment.centerLeft) : pw.Alignment.center,
-            child: pw.Padding(
-              padding: pw.EdgeInsets.symmetric(horizontal: left ? 10 : 2),
-              child: pw.Text(t, style: ts(9.5, f: light), textDirection: dir),
-            ),
+    TextPainter tp(String t, double size, {FontWeight w = FontWeight.w400, Color c = _ink, double? maxW, TextAlign align = TextAlign.start}) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: t,
+          style: TextStyle(
+            fontFamily: family,
+            fontSize: size,
+            fontWeight: w,
+            color: c,
+            height: ar ? 1.3 : null,
+            leadingDistribution: ar ? TextLeadingDistribution.even : null,
           ),
-        );
-
-    pw.Widget colBox(double? w, List<pw.Widget> cells) {
-      final box = pw.Container(
-        width: w,
-        padding: const pw.EdgeInsets.symmetric(vertical: 4),
-        decoration: pw.BoxDecoration(color: _cell, borderRadius: pw.BorderRadius.circular(11)),
-        child: pw.Column(children: cells),
+        ),
+        textDirection: dir,
+        textAlign: align,
+        maxLines: 1,
+        ellipsis: '…',
       );
-      return w == null ? pw.Expanded(child: box) : box;
+      painter.layout(maxWidth: maxW ?? double.infinity);
+      return painter;
     }
 
-    pw.Widget head(String t, double? w) {
-      final h = pw.Center(child: tx(t, ts(8.5, f: light), align: pw.TextAlign.center));
-      return w == null ? pw.Expanded(child: h) : pw.SizedBox(width: w, child: h);
+    final cw = _w - _m * 2; // content width
+    // ---- table geometry (left-to-right order, mirrored later) ----
+    const gap = 4.0;
+    const wNo = 26.0, wCount = 36.0, wUnit = 48.0, wTotal = 56.0;
+    final wTask = cw - (wNo + wCount + wUnit + wTotal + gap * 4);
+    final xNo = _m;
+    final xTask = xNo + wNo + gap;
+    final xCount = xTask + wTask + gap;
+    final xUnit = xCount + wCount + gap;
+    final xTotal = xUnit + wUnit + gap;
+
+    final n = inv.lines.length;
+    final colH = 8 + 22.0 * n;
+
+    // ---- measure the header block so we know the page height ----
+    double y = _m;
+    final name = tp(p.name.toUpperCase(), 24, w: FontWeight.w700, c: _navy, maxW: cw);
+    final clientLines = <TextPainter>[
+      tp(p.client.isEmpty ? tr('CLIENT NAME') : p.client.toUpperCase(), 9.5, maxW: cw),
+      tp(p.city.isEmpty ? tr('City, Country') : p.city, 9.5, w: FontWeight.w300, maxW: cw),
+      tp(tr('TEL: ${p.phone.isEmpty ? '+XXX XX XXX XXXX' : p.phone}'), 9.5, w: FontWeight.w300, maxW: cw),
+      if (p.email.isNotEmpty) tp(p.email, 9.5, w: FontWeight.w300, maxW: cw),
+    ];
+    final meLines = <TextPainter>[
+      tp(me.name.toUpperCase(), 9.5, maxW: cw),
+      tp(me.city, 9.5, w: FontWeight.w300, maxW: cw),
+      tp(tr('TEL: ${me.phone}'), 9.5, w: FontWeight.w300, maxW: cw),
+      if (me.email.isNotEmpty) tp(me.email, 9.5, w: FontWeight.w300, maxW: cw),
+    ];
+
+    final yName = y;
+    y += name.height + 8;
+    final yClient = y;
+    for (final l in clientLines) {
+      y += l.height;
+    }
+    y += 14;
+    final yMe = y;
+    for (final l in meLines) {
+      y += l.height;
+    }
+    y += 6 + 0.8 + 16;
+    final yHead = y;
+    const headH = 26.0;
+    y += headH + 5;
+    final yTable = y;
+    final tableBottom = yTable + colH;
+
+    const footCardH = 14 + 15 + 8 + 22 + 14.0;
+    const footLabelH = 18.0;
+    final footBlock = footLabelH + 6 + footCardH;
+    final pageH = (tableBottom + 16 + footBlock + _m) > 520 ? (tableBottom + 16 + footBlock + _m) : 520.0;
+
+    // ---- draw ----
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec, Rect.fromLTWH(0, 0, _w * _k, pageH * _k));
+    canvas.scale(_k);
+    canvas.drawRect(Rect.fromLTWH(0, 0, _w, pageH), Paint()..color = const Color(0xFFFFFFFF));
+
+    void paintAt(TextPainter t, double x, double yy) => t.paint(canvas, Offset(x, yy));
+    // text pinned to the start edge of a box (left in English, right in Arabic)
+    void startText(TextPainter t, double bx, double bw, double yy, {double pad = 0}) {
+      final x = ar ? bx + bw - pad - t.width : bx + pad;
+      paintAt(t, x, yy);
     }
 
-    final gap = pw.SizedBox(width: 4);
+    void endText(TextPainter t, double bx, double bw, double yy) {
+      final x = ar ? bx : bx + bw - t.width;
+      paintAt(t, x, yy);
+    }
 
-    final doc = pw.Document(theme: pw.ThemeData.withFont(base: regular, bold: bold));
+    void centerText(TextPainter t, double bx, double bw, double by, double bh) {
+      paintAt(t, bx + (bw - t.width) / 2, by + (bh - t.height) / 2);
+    }
+
+    void roundBox(double x, double yy, double w, double h, double r, Color c) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, yy, w, h), Radius.circular(r)), Paint()..color = c..isAntiAlias = true);
+    }
+
+    // titles + addresses
+    startText(name, _m, cw, yName);
+    double yy = yClient;
+    for (final l in clientLines) {
+      startText(l, _m, cw, yy);
+      yy += l.height;
+    }
+    yy = yMe;
+    for (final l in meLines) {
+      endText(l, _m, cw, yy);
+      yy += l.height;
+    }
+    final lineW = 30.0;
+    canvas.drawRect(Rect.fromLTWH(ar ? _m : _w - _m - lineW, yy + 6, lineW, 0.8), Paint()..color = _ink);
+
+    // headers
+    void head(String t, double x, double w) {
+      final parts = tr(t).split('\n');
+      final ps = [for (final s in parts) tp(s, 8.5, w: FontWeight.w300, align: TextAlign.center)];
+      double h = 0;
+      for (final q in ps) {
+        h += q.height;
+      }
+      double hy = yHead + (headH - h) / 2;
+      for (final q in ps) {
+        paintAt(q, mx(x, w) + (w - q.width) / 2, hy);
+        hy += q.height;
+      }
+    }
+
+    head('No.', xNo, wNo);
+    head('TASKS', xTask, wTask);
+    head('COUNT', xCount, wCount);
+    head('UNIT\nPRICE', xUnit, wUnit);
+    head('TOTAL\nPRICE', xTotal, wTotal);
+
+    // columns
+    void column(double x, double w, List<String> cells, {bool left = false}) {
+      final bx = mx(x, w);
+      roundBox(bx, yTable, w, colH, 11, _cell);
+      for (int i = 0; i < cells.length; i++) {
+        final cy = yTable + 4 + 22.0 * i;
+        final t = tp(cells[i], 9.5, w: FontWeight.w300, maxW: left ? w - 20 : w - 4);
+        if (left) {
+          startText(t, bx, w, cy + (22 - t.height) / 2, pad: 10);
+        } else {
+          centerText(t, bx, w, cy, 22);
+        }
+      }
+    }
+
+    column(xNo, wNo, [for (int i = 0; i < n; i++) '${i + 1}']);
+    column(xTask, wTask, [for (final l in inv.lines) l.name], left: true);
+    column(xCount, wCount, [for (final l in inv.lines) _n(l.qty)]);
+    column(xUnit, wUnit, [for (final l in inv.lines) _n(l.rate)]);
+    column(xTotal, wTotal, [for (final l in inv.lines) money(l.total)]);
+
+    // footer
+    final cardY = pageH - _m - footCardH;
+    final labelY = cardY - 6 - footLabelH;
+    final lbl = tp(tr('INVOICE'), 13, w: FontWeight.w300);
+    startText(lbl, _m, cw, labelY);
+    roundBox(_m, cardY, cw, footCardH, 14, _cell);
+
+    final numLabel = tp(tr('INVOICE NUMBER:') + ' ', 9.5, w: FontWeight.w700);
+    final numValue = tp(inv.code, 9.5);
+    final numW = numLabel.width + numValue.width;
+    final numY = cardY + 14;
+    final numX = ar ? _m + cw - 14 - numW : _m + 14;
+    if (ar) {
+      // label sits on the right, value to its left
+      paintAt(numLabel, _m + cw - 14 - numLabel.width, numY);
+      paintAt(numValue, _m + cw - 14 - numLabel.width - numValue.width, numY);
+    } else {
+      paintAt(numLabel, numX, numY);
+      paintAt(numValue, numX + numLabel.width, numY);
+    }
+
+    // pills: perfectly round ends (radius = half the height)
+    const pillH = 22.0;
+    final pillY = numY + 15 + 8;
+    double pillWidth(TextPainter t) => t.width + 28;
+    void pill(TextPainter t, double x, Color bg) {
+      final w = pillWidth(t);
+      roundBox(x, pillY, w, pillH, pillH / 2, bg);
+      paintAt(t, x + 14, pillY + (pillH - t.height) / 2);
+    }
+
+    final status = tp(tr(inv.paid ? 'PAID' : 'UNPAID'), 8.5, w: FontWeight.w700, c: const Color(0xFFFFFFFF));
+    final due = tp(dPill(inv.due), 8.5, w: FontWeight.w700, c: _navy);
+    final total = tp(tr('TOTAL: ${money(inv.total)} ${inv.cur}'), 8.5, w: FontWeight.w700, c: const Color(0xFFFFFFFF));
+    final inner = cw - 28;
+    final innerX = _m + 14;
+    // English: status, due ... total   |   Arabic: mirrored
+    double sx = ar ? innerX + inner - pillWidth(status) : innerX;
+    pill(status, sx, _navy);
+    double dx = ar ? sx - 10 - pillWidth(due) : sx + pillWidth(status) + 10;
+    pill(due, dx, _lime);
+    double tx = ar ? innerX : innerX + inner - pillWidth(total);
+    pill(total, tx, _navy);
+
+    final img = await rec.endRecording().toImage((_w * _k).round(), (pageH * _k).round());
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    final bytes = data!.buffer.asUint8List();
+
+    final doc = pw.Document();
     doc.addPage(
       pw.Page(
-        pageFormat: PdfPageFormat(430, 520, marginAll: 30),
-        build: (ctx) => pw.Column(
-          crossAxisAlignment: startAlign,
-          children: [
-            pw.Align(
-              alignment: ar ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
-              child: pw.Text(p.name.toUpperCase(), style: ts(24, f: bold, c: _navy), textDirection: dir),
-            ),
-            pw.SizedBox(height: 8),
-            pw.Text(p.client.isEmpty ? tr('CLIENT NAME') : p.client.toUpperCase(), style: ts(9.5), textDirection: dir),
-            pw.Text(p.city.isEmpty ? tr('City, Country') : p.city, style: ts(9.5, f: light), textDirection: dir),
-            pw.Text(tr('TEL: ${p.phone.isEmpty ? '+XXX XX XXX XXXX' : p.phone}'), style: ts(9.5, f: light), textDirection: dir),
-            if (p.email.isNotEmpty) pw.Text(p.email, style: ts(9.5, f: light)),
-            pw.SizedBox(height: 14),
-            pw.Align(
-              alignment: ar ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
-              child: pw.Column(crossAxisAlignment: endAlign, children: [
-                pw.Text(me.name.toUpperCase(), style: ts(9.5), textDirection: dir),
-                pw.Text(me.city, style: ts(9.5, f: light), textDirection: dir),
-                pw.Text(tr('TEL: ${me.phone}'), style: ts(9.5, f: light), textDirection: dir),
-                if (me.email.isNotEmpty) pw.Text(me.email, style: ts(9.5, f: light)),
-                pw.SizedBox(height: 6),
-                pw.Container(width: 30, height: 0.8, color: _ink),
-              ]),
-            ),
-            pw.SizedBox(height: 16),
-            pw.Row(children: order([head('No.', 26), gap, head('TASKS', null), gap, head('COUNT', 36), gap, head('UNIT\nPRICE', 48), gap, head('TOTAL\nPRICE', 56)])),
-            pw.SizedBox(height: 5),
-            pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: order([
-              colBox(26, [for (int i = 0; i < inv.lines.length; i++) cell('${i + 1}')]),
-              gap,
-              colBox(null, [for (final l in inv.lines) cell(l.name, left: true)]),
-              gap,
-              colBox(36, [for (final l in inv.lines) cell(_n(l.qty))]),
-              gap,
-              colBox(48, [for (final l in inv.lines) cell(_n(l.rate))]),
-              gap,
-              colBox(56, [for (final l in inv.lines) cell(money(l.total))]),
-            ])),
-            pw.Spacer(),
-            pw.Align(
-              alignment: ar ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
-              child: tx('INVOICE', ts(13, f: light)),
-            ),
-            pw.SizedBox(height: 6),
-            pw.Container(
-              width: double.infinity,
-              padding: const pw.EdgeInsets.all(14),
-              decoration: pw.BoxDecoration(color: _cell, borderRadius: pw.BorderRadius.circular(14)),
-              child: pw.Column(crossAxisAlignment: startAlign, children: [
-                pw.RichText(
-                  textDirection: dir,
-                  text: pw.TextSpan(children: [
-                    pw.TextSpan(text: tr('INVOICE NUMBER:') + ' ', style: ts(9.5, f: bold)),
-                    pw.TextSpan(text: inv.code, style: ts(9.5)),
-                  ]),
-                ),
-                pw.SizedBox(height: 8),
-                pw.Row(children: order([
-                  pill(inv.paid ? 'PAID' : 'UNPAID', _navy, PdfColors.white),
-                  pw.SizedBox(width: 10),
-                  pill(dPill(inv.due), _lime, _navy),
-                  pw.Spacer(),
-                  pill('TOTAL: ${money(inv.total)} $kCurrency', _navy, PdfColors.white),
-                ])),
-              ]),
-            ),
-          ],
-        ),
+        pageFormat: PdfPageFormat(_w, pageH),
+        build: (ctx) => pw.Image(pw.MemoryImage(bytes), width: _w, height: pageH, fit: pw.BoxFit.fill),
       ),
     );
 
