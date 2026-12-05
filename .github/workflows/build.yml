@@ -4,6 +4,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -148,3 +151,14 @@ jobs:
         with:
           name: sabaar-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Name the APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk sabaar.apk
+
+      - name: Publish release (download link for testers)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Sabaar build ${{ github.run_number }}
+          files: sabaar.apk
+          make_latest: true
