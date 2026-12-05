@@ -886,7 +886,7 @@ class _InvoicePanelState extends State<_InvoicePanel> {
         const SizedBox(height: 10),
         Text(p.client.isEmpty ? 'CLIENT NAME' : p.client.toUpperCase(), style: inter(11.5, color: C.popupInk)),
         Text(p.city.isEmpty ? 'City, Country' : p.city, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
-        Text('TEL: ${p.phone.isEmpty ? '+XXX XX XXX XXXX' : p.phone}', style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+        Text('TEL: ${ltr(p.phone.isEmpty ? '+XXX XX XXX XXXX' : p.phone)}', style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
         if (p.email.isNotEmpty) Text(p.email, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
         const SizedBox(height: 14),
         Align(
@@ -894,7 +894,7 @@ class _InvoicePanelState extends State<_InvoicePanel> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(s.profile.name.toUpperCase(), style: inter(11.5, color: C.popupInk)),
             Text(s.profile.city, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
-            Text('TEL: ${s.profile.phone}', style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
+            Text('TEL: ${ltr(s.profile.phone)}', style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
             if (s.profile.email.isNotEmpty) Text(s.profile.email, style: inter(11.5, w: FontWeight.w300, color: C.popupInk)),
             const SizedBox(height: 8),
             Container(width: 30, height: 1, color: C.popupInk),

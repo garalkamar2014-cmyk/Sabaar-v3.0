@@ -248,7 +248,7 @@ class InvChip extends StatelessWidget {
                   child: Container(
                     height: 30,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: const Color(0xFFDDE6B8), borderRadius: BorderRadius.circular(11)),
+                    decoration: BoxDecoration(color: Color.alphaBlend(C.lime.withOpacity(0.55), Colors.white), borderRadius: BorderRadius.circular(11)),
                     child: FittedBox(
                       child: Text.rich(TextSpan(children: [
                         TextSpan(text: money(inv.total), style: inter(18, w: FontWeight.w500, color: C.ink)),

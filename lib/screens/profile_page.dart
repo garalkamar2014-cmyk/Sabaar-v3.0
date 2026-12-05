@@ -34,7 +34,7 @@ class ProfilePage extends StatelessWidget {
   Widget _field(BuildContext context, AppState s, String label, String value, String title, void Function(String) set, {TextInputType? kb}) {
     return SettingRow(
       title: label,
-      sub: value.isEmpty ? 'Tap to add' : value,
+      sub: value.isEmpty ? 'Tap to add' : (kb == TextInputType.phone ? ltr(value) : value),
       trailing: Icon(Icons.edit_rounded, size: 17, color: C.navy),
       onTap: () => _edit(context, s, title, value, set, kb: kb),
     );

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme.dart';
+import 'rates.dart';
 
 enum PStatus { active, hold, done }
 
@@ -452,6 +453,8 @@ class AppState extends ChangeNotifier {
           ..addAll((jsonDecode(b) as List).map((e) => BackupInfo.fromJson(e as Map<String, dynamic>)));
       }
     } catch (_) {}
+    await Rates.loadCached();
+    refreshRates();
     _migrateClients();
     _ensureSpace();
     purgeOldTrash(notify: false);
@@ -520,9 +523,15 @@ class AppState extends ChangeNotifier {
       unpaid.where((i) => !dayOf(i.due).isAfter(today)).toList()..sort((a, b) => a.due.compareTo(b.due));
 
   double get overdueTotal => overdue.fold(0.0, (a, i) => a + i.total);
-  /// Total of unpaid invoices in the space currency (other currencies are counted in unpaidOther).
-  double get unpaidTotal => unpaid.where((i) => i.cur == kCurrency).fold(0.0, (a, i) => a + i.total);
-  int get unpaidOther => unpaid.where((i) => i.cur != kCurrency).length;
+  /// Estimated total of unpaid invoices, converted into the space currency.
+  double get unpaidTotal => unpaid.fold(0.0, (a, i) => a + (Rates.convert(i.total, i.cur, kCurrency) ?? 0));
+  bool get unpaidEstimated => unpaid.any((i) => i.cur != kCurrency);
+  /// Invoices that could not be converted yet (no rates downloaded so far).
+  int get unpaidOther => unpaid.where((i) => Rates.convert(i.total, i.cur, kCurrency) == null).length;
+
+  Future<void> refreshRates({bool force = false}) async {
+    if (await Rates.refresh(force: force)) notifyListeners();
+  }
 
   int get nextInvoiceNo => allInvoices.where((i) => i.spaceId == currentSpace).fold<int>(0, (a, i) => math.max(a, i.number)) + 1;
 

@@ -273,6 +273,13 @@ const Map<String, String> _ar = {
   'Overdue alerts': 'تنبيهات التأخير',
   'Show a reminder on Today when something is overdue': 'عرض تذكير في صفحة اليوم عند وجود تأخير',
   'Haptic feedback': 'الاهتزاز عند اللمس',
+  'Exchange rates': 'أسعار الصرف',
+  'Rates By Exchange Rate API · updated daily': 'الأسعار من Exchange Rate API · تتحدث يوميًا',
+  'ACTIVE\nPROJECTS': 'المشاريع\nالنشطة',
+  'ON HOLD\nPROJECTS': 'المشاريع\nالمتوقفة',
+  'COMPLETED\nPROJECTS': 'المشاريع\nالمكتملة',
+  'UNPAID\nINVOICES': 'فواتير\nغير مدفوعة',
+  'PAID\nINVOICES': 'فواتير\nمدفوعة',
   'Soft vibration on taps': 'اهتزاز خفيف عند الضغط',
   'Currency, payment terms and alerts belong to this space only. Switch spaces to set them for another one.': 'العملة وشروط الدفع والتنبيهات خاصة بهذه المساحة فقط. بدّل المساحة لضبطها لمساحة أخرى.',
   'Empty this space': 'إفراغ هذه المساحة',
@@ -335,3 +342,6 @@ const Map<String, String> _arTemplates = {
   'Projects of "{}" will stay but lose their client details.': 'ستبقى مشاريع "{}" لكنها ستفقد بيانات العميل.',
   'The backup from {} will be deleted.': 'سيتم حذف النسخة بتاريخ {}.',
 };
+
+/// Keeps a phone number left-to-right even inside Arabic (right-to-left) text.
+String ltr(String s) => s.isEmpty ? s : '\u2066$s\u2069';

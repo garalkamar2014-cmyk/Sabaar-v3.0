@@ -177,7 +177,7 @@ void thud() {
 
 /// Invoice cards: tinted with the space theme so they stand apart from the grey project cards.
 BoxDecoration invoiceDeco([double radius = 25]) => BoxDecoration(
-      color: Color.alphaBlend(C.tealSoft.withOpacity(0.55), const Color(0xEBFFFFFF)),
+      color: Color.alphaBlend(C.lime.withOpacity(0.30), const Color(0xFFFFFFFF)),
       borderRadius: BorderRadius.circular(radius),
     );
 

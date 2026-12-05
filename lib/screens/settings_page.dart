@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -102,6 +103,15 @@ class SettingsPage extends StatelessWidget {
           onTap: () {
             s.setLang(s.lang == 'ar' ? 'en' : 'ar');
             rebuildAll();
+          },
+        ),
+        SettingRow(
+          title: 'Exchange rates',
+          sub: 'Rates By Exchange Rate API · updated daily',
+          trailing: Icon(Icons.open_in_new_rounded, size: 17, color: C.navy),
+          onTap: () {
+            s.refreshRates(force: true);
+            launchUrl(Uri.parse('https://www.exchangerate-api.com'), mode: LaunchMode.externalApplication);
           },
         ),
         SettingRow(

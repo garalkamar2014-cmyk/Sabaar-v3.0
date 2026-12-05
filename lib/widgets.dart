@@ -337,12 +337,14 @@ class ActionTile extends StatelessWidget {
 }
 
 // ───────────────────────── Fields ─────────────────────────
-class TField extends StatelessWidget {
+class TField extends StatefulWidget {
   final TextEditingController controller;
   final String hint;
   final int maxLines;
   final TextInputType? keyboard;
   final ValueChanged<String>? onChanged;
+  /// Single-line fields that already hold text are emptied the first time they are tapped.
+  final bool? clearOnFocus;
   const TField({
     super.key,
     required this.controller,
@@ -350,32 +352,72 @@ class TField extends StatelessWidget {
     this.maxLines = 1,
     this.keyboard,
     this.onChanged,
+    this.clearOnFocus,
   });
 
   @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        maxLines: maxLines,
-        keyboardType: keyboard,
-        onChanged: onChanged,
-        cursorColor: C.navy,
-        style: inter(13, w: FontWeight.w500),
-        decoration: InputDecoration(
-          hintText: tr(hint),
-          hintStyle: inter(13, color: C.navy.withOpacity(0.4)),
-          isDense: true,
-          filled: false,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: C.navy.withOpacity(0.35), width: 1),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: C.navy.withOpacity(0.75), width: 1.2),
-          ),
+  State<TField> createState() => _TFieldState();
+}
+
+class _TFieldState extends State<TField> {
+  final FocusNode _focus = FocusNode();
+  bool _cleared = false;
+  String _old = '';
+
+  bool get _clear => widget.clearOnFocus ?? widget.maxLines == 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus && !_cleared && _clear && widget.controller.text.isNotEmpty) {
+        _cleared = true;
+        _old = widget.controller.text;
+        widget.controller.clear();
+        widget.onChanged?.call('');
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = widget.keyboard == TextInputType.phone;
+    return TextField(
+      controller: widget.controller,
+      focusNode: _focus,
+      maxLines: widget.maxLines,
+      keyboardType: widget.keyboard,
+      onChanged: widget.onChanged,
+      cursorColor: C.navy,
+      // phone numbers always read left-to-right, in both languages
+      textDirection: phone ? TextDirection.ltr : null,
+      textAlign: phone ? TextAlign.left : TextAlign.start,
+      style: inter(13, w: FontWeight.w500),
+      decoration: InputDecoration(
+        hintText: _old.isNotEmpty ? _old : tr(widget.hint),
+        hintTextDirection: phone ? TextDirection.ltr : null,
+        hintStyle: inter(13, color: C.navy.withOpacity(0.4)),
+        isDense: true,
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: C.navy.withOpacity(0.35), width: 1),
         ),
-      );
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: C.navy.withOpacity(0.75), width: 1.2),
+        ),
+      ),
+    );
+  }
 }
 
 // ───────────────────────── Logo ─────────────────────────
@@ -641,7 +683,7 @@ class StatTabs extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerEnd,
                 child: Text(
-                  '${tr(t.a)}\n${tr(t.b)}',
+                  tr('${t.a}\n${t.b}'),
                   textAlign: TextAlign.end,
                   style: inter(8.5, w: FontWeight.w700, color: on ? C.ink : C.ink.withOpacity(0.5), h: 1.25),
                 ),

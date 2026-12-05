@@ -86,26 +86,27 @@ class ProjectScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
+                        // name + date: the whole area opens the task popup
                         Expanded(
                           child: GestureDetector(
                             onTap: () => showTaskPopup(context, p.id, t.id, canOpenProject: false),
                             behavior: HitTestBehavior.opaque,
-                            child: Text(
-                              t.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: inter(12.5, color: C.ink, deco: t.done ? TextDecoration.lineThrough : null),
+                            child: SizedBox(
+                              height: 42,
+                              child: Row(children: [
+                                Expanded(
+                                  child: Text(
+                                    t.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: inter(12.5, color: C.ink, deco: t.done ? TextDecoration.lineThrough : null),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Pill(dPill(t.due), bg: const Color(0xFF7FD6C2), fg: C.navy, size: 9),
+                              ]),
                             ),
                           ),
-                        ),
-                        Pill(dPill(t.due), bg: const Color(0xFF7FD6C2), fg: C.navy, size: 9),
-                        const SizedBox(width: 6),
-                        ArrowBtn(
-                          bg: C.limeBright,
-                          size: 18,
-                          width: 28,
-                          icon: Icons.arrow_right_alt_rounded,
-                          onTap: () => showTaskPopup(context, p.id, t.id, canOpenProject: false),
                         ),
                         const SizedBox(width: 6),
                         _xBtn(() async {
@@ -222,16 +223,29 @@ class ProjectScreen extends StatelessWidget {
                       child: Text('Write some notes', style: inter(13, color: C.ink.withOpacity(0.6))),
                     ),
                   ),
-                for (int i = 0; i < p.notes.length; i++)
-                  GestureDetector(
-                    onTap: () => _editNote(context, s, p, i),
-                    child: Container(
-                      width: double.infinity,
-                      margin: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10),
-                      padding: const EdgeInsetsDirectional.fromSTEB(18, 15, 18, 15),
-                      decoration: BoxDecoration(color: const Color(0xD9D9D9D9), borderRadius: BorderRadius.circular(24)),
-                      child: Text(p.notes[i], style: inter(13, color: C.ink, h: 1.35)),
-                    ),
+                // notes sit three side by side
+                for (int row = 0; row * 3 < p.notes.length; row++)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 8),
+                    child: Row(children: [
+                      for (int j = 0; j < 3; j++) ...[
+                        if (j > 0) const SizedBox(width: 8),
+                        Expanded(
+                          child: row * 3 + j < p.notes.length
+                              ? GestureDetector(
+                                  onTap: () => _editNote(context, s, p, row * 3 + j),
+                                  child: Container(
+                                    height: 104,
+                                    alignment: AlignmentDirectional.topStart,
+                                    padding: const EdgeInsetsDirectional.fromSTEB(11, 11, 11, 9),
+                                    decoration: BoxDecoration(color: const Color(0xD9D9D9D9), borderRadius: BorderRadius.circular(18)),
+                                    child: Text(p.notes[row * 3 + j], maxLines: 5, overflow: TextOverflow.ellipsis, style: inter(11, color: C.ink, h: 1.3)),
+                                  ),
+                                )
+                              : const SizedBox(),
+                        ),
+                      ],
+                    ]),
                   ),
                 GestureDetector(
                   onTap: () => _addNote(context, s, p),
@@ -313,6 +327,9 @@ class ProjectScreen extends StatelessWidget {
                       ActionTile(
                         label: 'CANCEL\nPROJECT',
                         icon: Icons.close_rounded,
+                        bg: const Color(0xFFFDECEA),
+                        fg: C.red,
+                        iconColor: C.red,
                         onTap: () async {
                           final ok = await confirmPopup(
                             context,

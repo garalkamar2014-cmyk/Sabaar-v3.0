@@ -5,7 +5,7 @@ import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'models.dart';
-import 'l10n.dart' show tr, isAr;
+import 'l10n.dart' show tr, isAr, ltr;
 import 'theme.dart' show money, dPill;
 
 /// The invoice is drawn with Flutter's own text engine (the same fonts and
@@ -71,13 +71,13 @@ class PdfService {
     final clientLines = <TextPainter>[
       tp(p.client.isEmpty ? tr('CLIENT NAME') : p.client.toUpperCase(), 9.5, maxW: cw),
       tp(p.city.isEmpty ? tr('City, Country') : p.city, 9.5, w: FontWeight.w300, maxW: cw),
-      tp(tr('TEL: ${p.phone.isEmpty ? '+XXX XX XXX XXXX' : p.phone}'), 9.5, w: FontWeight.w300, maxW: cw),
+      tp(tr('TEL: ${ltr(p.phone.isEmpty ? '+XXX XX XXX XXXX' : p.phone)}'), 9.5, w: FontWeight.w300, maxW: cw),
       if (p.email.isNotEmpty) tp(p.email, 9.5, w: FontWeight.w300, maxW: cw),
     ];
     final meLines = <TextPainter>[
       tp(me.name.toUpperCase(), 9.5, maxW: cw),
       tp(me.city, 9.5, w: FontWeight.w300, maxW: cw),
-      tp(tr('TEL: ${me.phone}'), 9.5, w: FontWeight.w300, maxW: cw),
+      tp(tr('TEL: ${ltr(me.phone)}'), 9.5, w: FontWeight.w300, maxW: cw),
       if (me.email.isNotEmpty) tp(me.email, 9.5, w: FontWeight.w300, maxW: cw),
     ];
 
