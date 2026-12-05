@@ -51,6 +51,8 @@ jobs:
               s=re.sub(r'<queries>.*?</queries>',q,s,flags=re.S)
           else:
               s=s.replace('<application',q+'\n    <application',1)
+          if 'android.permission.INTERNET' not in s:
+              s=s.replace('<application','<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
           open(p,'w').write(s)
           PY
 
