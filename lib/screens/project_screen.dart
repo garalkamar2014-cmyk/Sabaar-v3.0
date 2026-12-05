@@ -193,6 +193,23 @@ class ProjectScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                GestureDetector(
+                  onTap: () => showRetainerPopup(context, p.id),
+                  child: Container(
+                    margin: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 11, 12, 11),
+                    decoration: cardDeco(18),
+                    child: Row(children: [
+                      Expanded(child: Text('MONTHLY RETAINER', style: inter(10.5, w: FontWeight.w700, color: C.ink))),
+                      Pill(
+                        p.retOn ? '${money(p.retAmount)} ${p.retCurrency} / MONTH' : 'OFF',
+                        bg: p.retOn ? C.lime : C.tealSoft,
+                        fg: C.ink,
+                        size: 9,
+                      ),
+                    ]),
+                  ),
+                ),
                 _divider(),
                 _section('TASKS'),
                 for (int ti = 0; ti < p.tasks.length; ti++)

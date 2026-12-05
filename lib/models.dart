@@ -167,6 +167,15 @@ class Project {
   String legacyClient;
   String legacyCity;
   String legacyPhone;
+  // monthly retainer: a task is added on the billing day of every month
+  bool retOn;
+  double retAmount;
+  String retCur; // '' = the space currency
+  int retDay;
+  DateTime? retStart;
+  DateTime? retEnd;
+  String retLast; // 'yyyy-mm' of the last month a task was added for
+  String get retCurrency => retCur.isEmpty ? kCurrency : retCur;
   Project({
     required this.id,
     required this.spaceId,
@@ -180,6 +189,13 @@ class Project {
     this.legacyClient = '',
     this.legacyCity = '',
     this.legacyPhone = '',
+    this.retOn = false,
+    this.retAmount = 0,
+    this.retCur = '',
+    this.retDay = 1,
+    this.retStart,
+    this.retEnd,
+    this.retLast = '',
   })  : notes = notes ?? [],
         tasks = tasks ?? [];
 
@@ -209,6 +225,13 @@ class Project {
         'notes': notes,
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'deleted': deletedAt?.millisecondsSinceEpoch,
+        'retOn': retOn,
+        'retAmount': retAmount,
+        'retCur': retCur,
+        'retDay': retDay,
+        'retStart': retStart?.millisecondsSinceEpoch,
+        'retEnd': retEnd?.millisecondsSinceEpoch,
+        'retLast': retLast,
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -224,6 +247,13 @@ class Project {
         legacyClient: (j['client'] ?? '') as String,
         legacyCity: (j['city'] ?? '') as String,
         legacyPhone: (j['phone'] ?? '') as String,
+        retOn: (j['retOn'] ?? false) as bool,
+        retAmount: ((j['retAmount'] ?? 0) as num).toDouble(),
+        retCur: (j['retCur'] ?? '') as String,
+        retDay: (j['retDay'] ?? 1) as int,
+        retStart: j['retStart'] == null ? null : _dt(j['retStart']),
+        retEnd: j['retEnd'] == null ? null : _dt(j['retEnd']),
+        retLast: (j['retLast'] ?? '') as String,
       );
 }
 
@@ -458,6 +488,7 @@ class AppState extends ChangeNotifier {
     _migrateClients();
     _ensureSpace();
     purgeOldTrash(notify: false);
+    runRetainers(notify: false);
     final autos = backups.where((b) => b.auto).toList();
     final stale = autos.isEmpty || DateTime.now().difference(autos.first.at).inDays >= 7;
     if (autoBackup && stale && (allProjects.isNotEmpty || allInvoices.isNotEmpty)) {
@@ -609,6 +640,71 @@ class AppState extends ChangeNotifier {
     final used = DateTime.now().difference(p.deletedAt ?? DateTime.now()).inDays;
     final left = kTrashDays - used;
     return left < 0 ? 0 : left;
+  }
+
+  // ---------- monthly retainers ----------
+  static String _ym(int y, int m) => '$y-${m.toString().padLeft(2, '0')}';
+
+  /// Adds the monthly retainer task for every month whose billing day has come.
+  /// Months that were missed while the app was closed are added too.
+  void runRetainers({bool notify = true}) {
+    final t0 = today;
+    var changed = false;
+    for (final p in allProjects) {
+      if (!p.retOn || p.trashed || p.retAmount <= 0) continue;
+      final start = p.retStart ?? t0;
+      var added = false;
+      var y = start.year, m = start.month;
+      if (p.retLast.isNotEmpty) {
+        final parts = p.retLast.split('-');
+        y = int.parse(parts[0]);
+        m = int.parse(parts[1]) + 1;
+        if (m > 12) {
+          m = 1;
+          y++;
+        }
+      }
+      for (int guard = 0; guard < 36; guard++) {
+        final due = DateTime(y, m, p.retDay);
+        if (due.isAfter(t0)) break;
+        if (p.retEnd != null && due.isAfter(p.retEnd!)) break;
+        if (!due.isBefore(dayOf(start))) {
+          final label = '${monthFull[due.month - 1]} ${due.year}';
+          p.tasks.add(Task(
+            id: _id(),
+            name: kLang == 'ar' ? 'اتفاق شهري – $label' : 'Retainer – $label',
+            due: due,
+            price: p.retAmount,
+            currency: p.retCur,
+          ));
+          changed = true;
+          added = true;
+        }
+        p.retLast = _ym(y, m);
+        m++;
+        if (m > 12) {
+          m = 1;
+          y++;
+        }
+      }
+      if (added) _syncStatus(p);
+    }
+    if (changed && notify) notifyListeners();
+  }
+
+  void setRetainerOn(Project p, bool on) {
+    p.retOn = on;
+    if (on) {
+      p.retStart ??= today;
+      if (p.retLast.isNotEmpty) {
+        // resuming after a pause: skip the months in between
+        final prev = DateTime(today.year, today.month - 1, 1);
+        final key = _ym(prev.year, prev.month);
+        if (p.retLast.compareTo(key) < 0) p.retLast = key;
+      }
+      runRetainers(notify: false);
+    }
+    notifyListeners();
   }
 
   Task addTask(Project p) {
