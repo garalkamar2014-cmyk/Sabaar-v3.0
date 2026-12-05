@@ -665,6 +665,16 @@ class _TaskPanelState extends State<_TaskPanel> {
         const SizedBox(height: 16),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _col('Status', Pill(t.invoiced ? 'INVOICED' : 'NOT INVOICED', bg: C.tealDeep, fg: C.navy, size: 10)),
+          if (p.retOn && !t.extra)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _label('Price'),
+                const SizedBox(height: 5),
+                Pill('IN RETAINER', bg: C.limeBright, fg: C.navy, size: 10),
+              ],
+            )
+          else
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -1188,10 +1198,7 @@ class _RetainerPanel extends StatelessWidget {
     final s = context.watch<AppState>();
     final p = s.project(projectId);
     if (p == null) return const SizedBox(height: 40);
-    void changed() {
-      s.touch();
-      if (p.retOn) s.runRetainers();
-    }
+    void changed() => s.touch();
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1199,7 +1206,7 @@ class _RetainerPanel extends StatelessWidget {
       children: [
         Text('MONTHLY RETAINER', style: inter(22, w: FontWeight.w300)),
         const SizedBox(height: 6),
-        Text('A task is added to the project on the billing day each month.', style: inter(10.5, color: C.muted)),
+        Text('The whole project is billed at the monthly price. Tasks have no price; add a paid task for extra work.', style: inter(10.5, color: C.muted)),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(child: _label('Retainer')),
@@ -1236,62 +1243,6 @@ class _RetainerPanel extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 14),
-        _label('Billing day'),
-        const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final d in const [1, 5, 10, 15, 20, 25, 28])
-            _chip('$d', p.retDay == d, () {
-              p.retDay = d;
-              changed();
-            }),
-        ]),
-        const SizedBox(height: 14),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _label('Starts'),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: () async {
-                  final d = await pickDate(context, p.retStart ?? s.today);
-                  if (d != null) {
-                    p.retStart = dayOf(d);
-                    changed();
-                  }
-                },
-                child: Pill(dPill(p.retStart ?? s.today), bg: C.lime, fg: C.navy, size: 10),
-              ),
-            ]),
-          ),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _label('Ends'),
-              const SizedBox(height: 6),
-              Row(children: [
-                GestureDetector(
-                  onTap: () async {
-                    final d = await pickDate(context, p.retEnd ?? s.today);
-                    if (d != null) {
-                      p.retEnd = dayOf(d);
-                      changed();
-                    }
-                  },
-                  child: Pill(p.retEnd == null ? 'NO END' : dPill(p.retEnd!), bg: C.popupCell, fg: C.navy, size: 10),
-                ),
-                if (p.retEnd != null) ...[
-                  const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: () {
-                      p.retEnd = null;
-                      changed();
-                    },
-                    child: Icon(Icons.close_rounded, size: 16, color: C.red),
-                  ),
-                ],
-              ]),
-            ]),
-          ),
-        ]),
         const SizedBox(height: 18),
         PBtn('DONE', () => Navigator.pop(context), primary: true),
       ],

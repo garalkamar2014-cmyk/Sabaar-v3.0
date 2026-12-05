@@ -217,15 +217,31 @@ class ProjectScreen extends StatelessWidget {
                     index: ti,
                     child: _taskRow(context, s, p, p.tasks[ti]),
                   ),
-                GestureDetector(
-                  onTap: () {
-                    final t = s.addTask(p);
-                    showTaskPopup(context, p.id, t.id, canOpenProject: false);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(26, 2, 20, 18),
-                    child: Text('+ ADD TASK', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
-                  ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(26, 2, 20, 18),
+                  child: Row(children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        final t = s.addTask(p);
+                        showTaskPopup(context, p.id, t.id, canOpenProject: false);
+                      },
+                      child: Text('+ ADD TASK', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
+                    ),
+                    if (p.retOn) ...[
+                      const SizedBox(width: 22),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          final t = s.addTask(p);
+                          t.extra = true;
+                          s.touch();
+                          showTaskPopup(context, p.id, t.id, canOpenProject: false);
+                        },
+                        child: Text('+ ADD PAID TASK', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
+                      ),
+                    ],
+                  ]),
                 ),
                 _divider(),
                 _section('NOTES'),
@@ -358,7 +374,7 @@ class ProjectScreen extends StatelessWidget {
                           final inv = s.newInvoice(p);
                           if (inv == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Every task is already on an invoice.')),
+                              const SnackBar(content: Text('Nothing left to invoice.')),
                             );
                             return;
                           }

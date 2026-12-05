@@ -30,6 +30,7 @@ class Task {
   double price;
   bool invoiced;
   String currency; // '' = the space currency
+  bool extra; // a separately priced task inside a retainer project
   String get cur => currency.isEmpty ? kCurrency : currency;
   Task({
     required this.id,
@@ -41,12 +42,14 @@ class Task {
     this.price = 0,
     this.invoiced = false,
     this.currency = '',
+    this.extra = false,
   });
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'cur': currency,
+        'extra': extra,
         'done': done,
         'due': due.millisecondsSinceEpoch,
         'prio': prio.index,
@@ -65,6 +68,7 @@ class Task {
         price: (j['price'] as num).toDouble(),
         invoiced: (j['invoiced'] ?? false) as bool,
         currency: (j['cur'] ?? '') as String,
+        extra: (j['extra'] ?? false) as bool,
       );
 }
 
@@ -73,12 +77,13 @@ class Line {
   double qty;
   double rate;
   String? taskId;
-  Line(this.name, this.qty, this.rate, {this.taskId});
+  String? retKey; // set on the monthly retainer line ('yyyy-mm')
+  Line(this.name, this.qty, this.rate, {this.taskId, this.retKey});
   double get total => qty * rate;
 
-  Map<String, dynamic> toJson() => {'name': name, 'qty': qty, 'rate': rate, 'taskId': taskId};
+  Map<String, dynamic> toJson() => {'name': name, 'qty': qty, 'rate': rate, 'taskId': taskId, 'retKey': retKey};
   factory Line.fromJson(Map<String, dynamic> j) =>
-      Line(j['name'] as String, (j['qty'] as num).toDouble(), (j['rate'] as num).toDouble(), taskId: j['taskId'] as String?);
+      Line(j['name'] as String, (j['qty'] as num).toDouble(), (j['rate'] as num).toDouble(), taskId: j['taskId'] as String?, retKey: j['retKey'] as String?);
 }
 
 class Invoice {
@@ -488,7 +493,6 @@ class AppState extends ChangeNotifier {
     _migrateClients();
     _ensureSpace();
     purgeOldTrash(notify: false);
-    runRetainers(notify: false);
     final autos = backups.where((b) => b.auto).toList();
     final stale = autos.isEmpty || DateTime.now().difference(autos.first.at).inDays >= 7;
     if (autoBackup && stale && (allProjects.isNotEmpty || allInvoices.isNotEmpty)) {
@@ -645,66 +649,40 @@ class AppState extends ChangeNotifier {
   // ---------- monthly retainers ----------
   static String _ym(int y, int m) => '$y-${m.toString().padLeft(2, '0')}';
 
-  /// Adds the monthly retainer task for every month whose billing day has come.
-  /// Months that were missed while the app was closed are added too.
-  void runRetainers({bool notify = true}) {
-    final t0 = today;
-    var changed = false;
-    for (final p in allProjects) {
-      if (!p.retOn || p.trashed || p.retAmount <= 0) continue;
-      final start = p.retStart ?? t0;
-      var added = false;
-      var y = start.year, m = start.month;
-      if (p.retLast.isNotEmpty) {
-        final parts = p.retLast.split('-');
-        y = int.parse(parts[0]);
-        m = int.parse(parts[1]) + 1;
-        if (m > 12) {
-          m = 1;
-          y++;
-        }
-      }
-      for (int guard = 0; guard < 36; guard++) {
-        final due = DateTime(y, m, p.retDay);
-        if (due.isAfter(t0)) break;
-        if (p.retEnd != null && due.isAfter(p.retEnd!)) break;
-        if (!due.isBefore(dayOf(start))) {
-          final label = '${monthFull[due.month - 1]} ${due.year}';
-          p.tasks.add(Task(
-            id: _id(),
-            name: kLang == 'ar' ? 'اتفاق شهري – $label' : 'Retainer – $label',
-            due: due,
-            price: p.retAmount,
-            currency: p.retCur,
-          ));
-          changed = true;
-          added = true;
-        }
-        p.retLast = _ym(y, m);
-        m++;
-        if (m > 12) {
-          m = 1;
-          y++;
-        }
-      }
-      if (added) _syncStatus(p);
-    }
-    if (changed && notify) notifyListeners();
-  }
-
   void setRetainerOn(Project p, bool on) {
     p.retOn = on;
-    if (on) {
-      p.retStart ??= today;
-      if (p.retLast.isNotEmpty) {
-        // resuming after a pause: skip the months in between
-        final prev = DateTime(today.year, today.month - 1, 1);
-        final key = _ym(prev.year, prev.month);
-        if (p.retLast.compareTo(key) < 0) p.retLast = key;
-      }
-      runRetainers(notify: false);
-    }
     notifyListeners();
+  }
+
+  /// Invoice of a retainer project: the monthly fee (once per month) plus the finished paid extras.
+  Invoice? _newRetainerInvoice(Project p) {
+    final t0 = today;
+    final key = _ym(t0.year, t0.month);
+    final billed = allInvoices.any((i) => i.projectId == p.id && i.lines.any((l) => l.retKey == key));
+    final cur = p.retCurrency;
+    final extras = p.tasks.where((t) => t.extra && t.done && !t.invoiced && t.cur == cur).toList();
+    final withFee = !billed && p.retAmount > 0;
+    if (!withFee && extras.isEmpty) return null;
+    final label = '${monthFull[t0.month - 1]} ${t0.year}';
+    final lines = <Line>[
+      if (withFee) Line(kLang == 'ar' ? 'اتفاق شهري – $label' : 'MONTHLY RETAINER – ${label.toUpperCase()}', 1, p.retAmount, retKey: key),
+    ];
+    for (final t in extras) {
+      t.invoiced = true;
+      lines.add(Line(t.name.toUpperCase(), 1, t.price, taskId: t.id));
+    }
+    final inv = Invoice(
+      id: _id(),
+      number: nextInvoiceNo,
+      projectId: p.id,
+      spaceId: p.spaceId,
+      due: t0.add(Duration(days: dueDays)),
+      currency: cur,
+      lines: lines,
+    );
+    allInvoices.add(inv);
+    notifyListeners();
+    return inv;
   }
 
   Task addTask(Project p) {
@@ -744,6 +722,7 @@ class AppState extends ChangeNotifier {
   /// Builds an invoice from every finished task that has not been invoiced yet.
   /// Returns null when there is nothing to invoice.
   Invoice? newInvoice(Project p) {
+    if (p.retOn) return _newRetainerInvoice(p);
     // nothing left to invoice at all
     if (!p.tasks.any((t) => !t.invoiced)) return null;
     // finished tasks go on the invoice by default; unfinished ones can be added while editing
@@ -772,7 +751,7 @@ class AppState extends ChangeNotifier {
   List<Task> invoiceable(Invoice inv) {
     final p = project(inv.projectId);
     if (p == null) return [];
-    final l = p.tasks.where((t) => !t.invoiced).toList();
+    final l = p.tasks.where((t) => !t.invoiced && (!p.retOn || t.extra)).toList();
     l.sort((a, b) => (a.done == b.done) ? 0 : (a.done ? -1 : 1));
     return l;
   }

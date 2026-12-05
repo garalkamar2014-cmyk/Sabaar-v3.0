@@ -51,7 +51,7 @@ class _NavLayerState extends State<NavLayer> {
     final inv = s.newInvoice(p);
     if (inv == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Finish some tasks first. Only finished tasks are invoiced.')),
+        const SnackBar(content: Text('Nothing left to invoice.')),
       );
       return;
     }
@@ -68,48 +68,84 @@ class _NavLayerState extends State<NavLayer> {
     await showSpaceDialog(context);
   }
 
-  Widget _navSq(int i, IconData icon) {
+  static const double _h = 48; // height of every nav item
+  static const double _gap = 6;
+  static const _tabs = [
+    (Icons.pie_chart_rounded, 'TODAY'),
+    (Icons.description_rounded, 'PROJECTS'),
+    (Icons.receipt_rounded, 'INVOICES'),
+  ];
+  static const _shadow = [BoxShadow(color: Color(0x1F000000), blurRadius: 14, offset: Offset(0, 6))];
+
+  TextStyle get _labelStyle => inter(13, w: FontWeight.w700, color: C.navy);
+
+  double _labelW(String t) {
+    final tp = TextPainter(text: TextSpan(text: t, style: _labelStyle), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+    return tp.width;
+  }
+
+  /// width of the open (selected) tab: icon + label
+  double _pillW(int i) => 16 + 22 + 8 + _labelW(tr(_tabs[i].$2)) + 18;
+
+  double get _rowW {
+    final on = widget.index.clamp(0, 2);
+    return _pillW(on) + _h * 2 + _h + _gap * 3;
+  }
+
+  Widget _tab(int i) {
     final on = widget.index == i;
+    final e = _tabs[i];
     return GestureDetector(
       onTap: () {
         if (widget.index != i) tick();
         widget.onTab?.call(i);
       },
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 43,
-        height: 43,
-        child: Icon(icon, size: 22, color: on ? C.cream : const Color(0xFFE9ECEF)),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        width: on ? _pillW(i) : _h,
+        height: _h,
+        clipBehavior: Clip.hardEdge,
+        decoration: BoxDecoration(
+          color: on ? Colors.white : Colors.white.withOpacity(0.38),
+          borderRadius: BorderRadius.circular(_h / 2),
+          border: on ? null : Border.all(color: Colors.white.withOpacity(0.8), width: 1.4),
+          boxShadow: _shadow,
+        ),
+        child: Stack(children: [
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            left: on ? 16 : (_h - 22) / 2 - 1.4,
+            top: (_h - 22) / 2 - (on ? 0 : 1.4),
+            child: Icon(e.$1, size: 22, color: on ? C.navy : C.navy.withOpacity(0.5)),
+          ),
+          Positioned(
+            left: 46,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 220),
+                opacity: on ? 1 : 0,
+                child: Text(e.$2, maxLines: 1, softWrap: false, style: _labelStyle),
+              ),
+            ),
+          ),
+        ]),
       ),
     );
   }
 
-  Widget _navRow() => SizedBox(
-        width: 43.0 * 3 + 20,
-        height: 43,
-        child: Stack(children: [
-          for (int i = 0; i < 3; i++)
-            Positioned(
-              left: i * 53.0,
-              child: Container(
-                width: 43,
-                height: 43,
-                decoration: BoxDecoration(color: C.navInactive, borderRadius: BorderRadius.circular(17)),
-              ),
-            ),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            left: widget.index.clamp(0, 2) * 53.0,
-            child: Container(
-              width: 43,
-              height: 43,
-              decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(17)),
-            ),
-          ),
-          for (final e in [(0, Icons.pie_chart_rounded), (1, Icons.description_rounded), (2, Icons.receipt_rounded)])
-            Positioned(left: e.$1 * 53.0, child: _navSq(e.$1, e.$2)),
-        ]),
+  Widget _navRow() => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < 3; i++) ...[
+            _tab(i),
+            const SizedBox(width: _gap),
+          ],
+        ],
       );
 
   Widget _plus() => GestureDetector(
@@ -118,20 +154,22 @@ class _NavLayerState extends State<NavLayer> {
           setState(() => open = !open);
         },
         child: Container(
-          width: 43,
-          height: 43,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(17),
-            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 3))],
-          ),
+          width: _h,
+          height: _h,
+          decoration: BoxDecoration(color: C.limeBright, shape: BoxShape.circle, boxShadow: _shadow),
           child: AnimatedRotation(
             turns: open ? 0.125 : 0,
             duration: const Duration(milliseconds: 180),
-            child: Icon(Icons.add_rounded, size: 32, color: C.navy),
+            child: Icon(Icons.add_rounded, size: 30, color: C.navy),
           ),
         ),
       );
+
+  /// distance from the screen's right edge to the right edge of the plus button
+  double _plusRight(BuildContext context) {
+    if (widget.spacesMode) return 62;
+    return (MediaQuery.of(context).size.width - _rowW) / 2;
+  }
 
   Widget _menu() {
     final items = widget.spacesMode
@@ -217,29 +255,23 @@ class _NavLayerState extends State<NavLayer> {
               ),
             ),
           ),
-        if (open) Positioned(right: 62, bottom: bottom + 78, child: _menu()),
+        if (open)
+          Positioned(
+            right: _plusRight(context) - 4,
+            bottom: bottom + _h + 14,
+            child: _menu(),
+          ),
         Positioned(
           left: 0,
           right: 0,
           bottom: bottom,
           child: Padding(
-            padding: EdgeInsets.only(right: widget.spacesMode ? 52 : 0),
+            padding: EdgeInsets.only(right: widget.spacesMode ? 62 : 0),
             child: Row(
               mainAxisAlignment: widget.spacesMode ? MainAxisAlignment.end : MainAxisAlignment.center,
               children: [
-                if (!widget.spacesMode) ...[
-                  Glass(
-                    radius: 33,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    child: _navRow(),
-                  ),
-                  const SizedBox(width: 9),
-                ],
-                Glass(
-                  radius: 33,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                  child: _plus(),
-                ),
+                if (!widget.spacesMode) _navRow(),
+                _plus(),
               ],
             ),
           ),
