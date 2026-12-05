@@ -783,6 +783,57 @@ class _TaskPanelState extends State<_TaskPanel> {
 }
 
 // ───────────────────────── Invoice popup ─────────────────────────
+/// Lets the user add a task that is not on an invoice yet. Finished tasks come first.
+Future<Task?> _pickInvoiceTask(BuildContext context, AppState s, Invoice inv) {
+  final list = s.invoiceable(inv);
+  return showPopup<Task>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('ADD TASK', style: inter(24, w: FontWeight.w300)),
+        const SizedBox(height: 14),
+        if (list.isEmpty) Text('No other tasks to add', style: inter(12, color: C.muted)),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 330),
+          child: SingleChildScrollView(
+            child: Column(children: [
+              for (final t in list)
+                Builder(builder: (_) {
+                  // an invoice has one currency; it can only change while it is empty
+                  final ok = inv.lines.isEmpty || t.cur == inv.cur;
+                  return GestureDetector(
+                    onTap: ok ? () => Navigator.pop(ctx, t) : null,
+                    child: Opacity(
+                      opacity: ok ? 1 : 0.4,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 10),
+                        decoration: BoxDecoration(color: C.popupCell, borderRadius: BorderRadius.circular(16)),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(12.5, w: FontWeight.w500, color: C.popupInk)),
+                              if (!t.done) Text('NOT DONE', style: inter(8.5, w: FontWeight.w700, color: C.red)),
+                            ]),
+                          ),
+                          const SizedBox(width: 8),
+                          Pill('${money(t.price)} ${t.cur}', bg: C.limeBright, fg: C.navy, size: 9),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 6),
+        PBtn('CANCEL', () => Navigator.pop(ctx)),
+      ],
+    ),
+  );
+}
 Future<void> showInvoicePopup(BuildContext context, String invId, {bool edit = false}) =>
     showPopup<void>(context, (ctx) => _InvoicePanel(invId: invId, startEditing: edit));
 
@@ -916,16 +967,17 @@ class _InvoicePanelState extends State<_InvoicePanel> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _colBox(26, [
             for (int i = 0; i < ctl.length; i++)
-              GestureDetector(
-                onLongPress: editing && ctl.length > 1
-                    ? () {
-                        inv.lines.remove(ctl[i].line);
+              editing
+                  ? GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        final c = ctl[i];
                         setState(() => ctl.removeAt(i));
-                        s.touch();
-                      }
-                    : null,
-                child: _cellText('${i + 1}'),
-              ),
+                        s.removeInvoiceLine(inv, c.line);
+                      },
+                      child: Center(child: Icon(Icons.close_rounded, size: 15, color: C.red)),
+                    )
+                  : _cellText('${i + 1}'),
           ]),
           g,
           _colBox(null, [
@@ -960,6 +1012,37 @@ class _InvoicePanelState extends State<_InvoicePanel> {
           g,
           _colBox(56, [for (final c in ctl) _cellText(money(c.line.total))]),
         ]),
+        if (editing) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                final t = await _pickInvoiceTask(context, s, inv);
+                if (t != null) {
+                  s.addTaskToInvoice(inv, t);
+                  setState(() => ctl.add(_LineCtl(inv.lines.last)));
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text('+ ADD TASK', style: inter(11.5, w: FontWeight.w700, color: C.popupInk)),
+              ),
+            ),
+            const SizedBox(width: 22),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                s.addCustomLine(inv);
+                setState(() => ctl.add(_LineCtl(inv.lines.last)));
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text('+ ADD LINE', style: inter(11.5, w: FontWeight.w700, color: C.popupInk)),
+              ),
+            ),
+          ]),
+        ],
         const SizedBox(height: 22),
         Text('INVOICE', style: inter(16, w: FontWeight.w300, color: C.popupInk)),
         const SizedBox(height: 8),

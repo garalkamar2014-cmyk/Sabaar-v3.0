@@ -648,10 +648,12 @@ class AppState extends ChangeNotifier {
   /// Builds an invoice from every finished task that has not been invoiced yet.
   /// Returns null when there is nothing to invoice.
   Invoice? newInvoice(Project p) {
+    // nothing left to invoice at all
+    if (!p.tasks.any((t) => !t.invoiced)) return null;
+    // finished tasks go on the invoice by default; unfinished ones can be added while editing
     final all = p.tasks.where((t) => t.done && !t.invoiced).toList();
-    if (all.isEmpty) return null;
     // one invoice has one currency: tasks in other currencies wait for the next invoice
-    final cur = all.any((t) => t.cur == kCurrency) ? kCurrency : all.first.cur;
+    final cur = all.isEmpty || all.any((t) => t.cur == kCurrency) ? kCurrency : all.first.cur;
     final ready = all.where((t) => t.cur == cur).toList();
     for (final t in ready) {
       t.invoiced = true;
@@ -668,6 +670,39 @@ class AppState extends ChangeNotifier {
     allInvoices.add(inv);
     notifyListeners();
     return inv;
+  }
+
+  /// Tasks of the invoice's project that are not on any invoice yet (finished first).
+  List<Task> invoiceable(Invoice inv) {
+    final p = project(inv.projectId);
+    if (p == null) return [];
+    final l = p.tasks.where((t) => !t.invoiced).toList();
+    l.sort((a, b) => (a.done == b.done) ? 0 : (a.done ? -1 : 1));
+    return l;
+  }
+
+  void addTaskToInvoice(Invoice inv, Task t) {
+    if (t.invoiced) return;
+    if (inv.lines.isEmpty) inv.currency = t.currency;
+    t.invoiced = true;
+    inv.lines.add(Line(t.name.toUpperCase(), 1, t.price, taskId: t.id));
+    notifyListeners();
+  }
+
+  void addCustomLine(Invoice inv) {
+    inv.lines.add(Line('', 1, 0));
+    notifyListeners();
+  }
+
+  void removeInvoiceLine(Invoice inv, Line l) {
+    final id = l.taskId;
+    final p = project(inv.projectId);
+    if (id != null && p != null) {
+      final t = p.task(id);
+      if (t != null) t.invoiced = false;
+    }
+    inv.lines.remove(l);
+    notifyListeners();
   }
 
   void deleteInvoice(Invoice inv) {

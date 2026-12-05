@@ -236,10 +236,35 @@ class ProjectScreen extends StatelessWidget {
                                   onTap: () => _editNote(context, s, p, row * 3 + j),
                                   child: Container(
                                     height: 104,
-                                    alignment: AlignmentDirectional.topStart,
-                                    padding: const EdgeInsetsDirectional.fromSTEB(11, 11, 11, 9),
                                     decoration: BoxDecoration(color: const Color(0xD9D9D9D9), borderRadius: BorderRadius.circular(18)),
-                                    child: Text(p.notes[row * 3 + j], maxLines: 5, overflow: TextOverflow.ellipsis, style: inter(11, color: C.ink, h: 1.3)),
+                                    child: Stack(children: [
+                                      Positioned.fill(
+                                        child: Padding(
+                                          padding: const EdgeInsetsDirectional.fromSTEB(11, 11, 11, 9),
+                                          child: Align(
+                                            alignment: AlignmentDirectional.topStart,
+                                            child: Text(p.notes[row * 3 + j], maxLines: 5, overflow: TextOverflow.ellipsis, style: inter(11, color: C.ink, h: 1.3)),
+                                          ),
+                                        ),
+                                      ),
+                                      PositionedDirectional(
+                                        top: 5,
+                                        end: 5,
+                                        child: _xBtn(() async {
+                                          final idx = row * 3 + j;
+                                          final ok = await confirmPopup(
+                                            context,
+                                            'Delete this note?',
+                                            'DELETE',
+                                            warn: 'This note will be permanently deleted.',
+                                          );
+                                          if (ok && context.mounted && idx < p.notes.length) {
+                                            p.notes.removeAt(idx);
+                                            s.touch();
+                                          }
+                                        }),
+                                      ),
+                                    ]),
                                   ),
                                 )
                               : const SizedBox(),
@@ -316,7 +341,7 @@ class ProjectScreen extends StatelessWidget {
                           final inv = s.newInvoice(p);
                           if (inv == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Finish some tasks first. Only finished tasks are invoiced.')),
+                              const SnackBar(content: Text('Every task is already on an invoice.')),
                             );
                             return;
                           }
