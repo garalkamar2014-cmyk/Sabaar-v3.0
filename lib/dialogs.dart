@@ -32,7 +32,7 @@ Future<T?> showPopup<T>(BuildContext context, WidgetBuilder builder) {
         child: GestureDetector(
           onTap: () => Navigator.of(c).pop(),
           child: Container(
-            color: const Color(0x331D2A4A),
+            color: kDark ? const Color(0x33FFFFFF) : const Color(0x331D2A4A),
             alignment: Alignment.center,
             padding: const EdgeInsets.fromLTRB(14, 28, 14, 28) + mq.viewInsets,
             child: GestureDetector(

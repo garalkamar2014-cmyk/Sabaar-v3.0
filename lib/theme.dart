@@ -109,7 +109,30 @@ class C {
   static const red = Color(0xFFE5534B);
   static const amber = Color(0xFFF2C14E);
   static const dark = Color(0xFF2B2B2B);
+
+  /// shadow colour: black normally; white in dark mode (the dark filter flips it back to black)
+  static Color sh(int alpha) => Color.fromARGB(alpha, kDark ? 255 : 0, kDark ? 255 : 0, kDark ? 255 : 0);
 }
+
+/// true while the app is shown in dark mode
+bool kDark = false;
+
+// Dark mode flips every colour's lightness but keeps its hue (invert + 180 degree hue turn),
+// so all colour themes stay recognisable. A small lift keeps blacks soft.
+const _hueRows = [
+  [-0.574, 1.430, 0.144],
+  [0.426, 0.430, 0.144],
+  [0.426, 1.430, -0.856],
+];
+List<double> _darkMatrix(double k, double off) => [
+      for (int r = 0; r < 3; r++) ...[-_hueRows[r][0] * k, -_hueRows[r][1] * k, -_hueRows[r][2] * k, 0, off * 255],
+      0, 0, 0, 1, 0,
+    ];
+final ColorFilter kDarkFilter = ColorFilter.matrix(_darkMatrix(0.88, 0.93));
+final ColorFilter kUndarkFilter = ColorFilter.matrix(_darkMatrix(1 / 0.88, 1 + 0.05 / 0.88));
+
+/// keeps photos looking normal inside the dark filter
+Widget undark(Widget w) => kDark ? ColorFiltered(colorFilter: kUndarkFilter, child: w) : w;
 
 TextStyle inter(
   double size, {

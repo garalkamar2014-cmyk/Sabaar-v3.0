@@ -75,7 +75,7 @@ class _NavLayerState extends State<NavLayer> {
     (Icons.description_rounded, 'PROJECTS'),
     (Icons.receipt_rounded, 'INVOICES'),
   ];
-  static const _shadow = [BoxShadow(color: Color(0x1F000000), blurRadius: 14, offset: Offset(0, 6))];
+  static List<BoxShadow> get _shadow => [BoxShadow(color: C.sh(0x1F), blurRadius: 14, offset: const Offset(0, 6))];
 
   TextStyle get _labelStyle => inter(13, w: FontWeight.w700, color: C.navy);
 

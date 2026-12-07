@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'theme.dart';
 import 'rates.dart';
 import 'notifier.dart';
+import 'l10n.dart' show rebuildAll;
 
 enum PStatus { active, hold, done }
 
@@ -375,6 +376,39 @@ class AppState extends ChangeNotifier {
   int notifEveningMin = 20 * 60;
   bool notifTasks = true;
   bool notifAsked = false;
+  // appearance (global): 'light', 'dark' or 'auto' (dark between darkFromMin and darkToMin)
+  String themeMode = 'light';
+  int darkFromMin = 19 * 60;
+  int darkToMin = 6 * 60;
+  Timer? _themeTimer;
+  bool _lastDark = false;
+
+  bool get isDarkNow {
+    if (themeMode == 'dark') return true;
+    if (themeMode == 'light') return false;
+    final n = DateTime.now();
+    final m = n.hour * 60 + n.minute;
+    return darkFromMin > darkToMin ? (m >= darkFromMin || m < darkToMin) : (m >= darkFromMin && m < darkToMin);
+  }
+
+  void _checkDark() {
+    final d = isDarkNow;
+    if (d == _lastDark) return;
+    _lastDark = d;
+    kDark = d;
+    notifyListeners();
+    rebuildAll();
+  }
+
+  void setAppearance({String? mode, int? from, int? to}) {
+    if (mode != null) themeMode = mode;
+    if (from != null) darkFromMin = from;
+    if (to != null) darkToMin = to;
+    _lastDark = isDarkNow;
+    kDark = _lastDark;
+    notifyListeners();
+    rebuildAll();
+  }
   String lang = 'en'; // 'en' or 'ar'
   String get currency => space.currency;
   int get dueDays => space.dueDays;
@@ -423,6 +457,9 @@ class AppState extends ChangeNotifier {
           'nem': notifEveningMin,
           'nt': notifTasks,
           'na': notifAsked,
+          'thm': themeMode,
+          'dfm': darkFromMin,
+          'dtm': darkToMin,
         },
       };
 
@@ -459,6 +496,9 @@ class AppState extends ChangeNotifier {
     notifEveningMin = (st['nem'] ?? 1200) as int;
     notifTasks = (st['nt'] ?? true) as bool;
     notifAsked = (st['na'] ?? false) as bool;
+    themeMode = (st['thm'] ?? 'light') as String;
+    darkFromMin = (st['dfm'] ?? 1140) as int;
+    darkToMin = (st['dtm'] ?? 360) as int;
     // older data kept these settings globally: copy them into every space that has none of its own
     final rawSpaces = j['spaces'] as List;
     for (int i = 0; i < spaces.length && i < rawSpaces.length; i++) {
@@ -532,6 +572,10 @@ class AppState extends ChangeNotifier {
       createBackup(auto: true, notify: false);
     }
     _loaded = true;
+    _lastDark = isDarkNow;
+    kDark = _lastDark;
+    _themeTimer?.cancel();
+    _themeTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkDark());
     await _save();
   }
 

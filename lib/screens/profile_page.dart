@@ -65,10 +65,10 @@ class ProfilePage extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: C.navy,
                     borderRadius: BorderRadius.circular(36),
-                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+                    boxShadow: [BoxShadow(color: C.sh(0x33), blurRadius: 10, offset: const Offset(0, 4))],
                   ),
                   child: p.photo != null
-                      ? Image.memory(p.photo!, width: 104, height: 104, fit: BoxFit.cover, gaplessPlayback: true)
+                      ? undark(Image.memory(p.photo!, width: 104, height: 104, fit: BoxFit.cover, gaplessPlayback: true))
                       : Text(ini, style: inter(34, w: FontWeight.w800, color: C.cream)),
                 ),
                 PositionedDirectional(

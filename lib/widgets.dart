@@ -163,7 +163,7 @@ class Glass extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: r,
-        boxShadow: const [BoxShadow(color: Color(0x141D2A4A), blurRadius: 22, offset: Offset(0, 8))],
+        boxShadow: [BoxShadow(color: C.sh(0x14), blurRadius: 22, offset: const Offset(0, 8))],
       ),
       child: ClipRRect(
         borderRadius: r,
@@ -235,7 +235,7 @@ class SquareBtn extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg ?? C.cream,
             borderRadius: BorderRadius.circular(13),
-            boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 5, offset: Offset(0, 2))],
+            boxShadow: [BoxShadow(color: C.sh(0x26), blurRadius: 5, offset: const Offset(0, 2))],
           ),
           child: child,
         ),
@@ -274,10 +274,10 @@ class AvatarBtn extends StatelessWidget {
         decoration: BoxDecoration(
           color: C.navy,
           borderRadius: BorderRadius.circular(13),
-          boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 5, offset: Offset(0, 2))],
+          boxShadow: [BoxShadow(color: C.sh(0x26), blurRadius: 5, offset: const Offset(0, 2))],
         ),
         child: photo != null
-            ? Image.memory(photo!, width: 36, height: 36, fit: BoxFit.cover, gaplessPlayback: true)
+            ? undark(Image.memory(photo!, width: 36, height: 36, fit: BoxFit.cover, gaplessPlayback: true))
             : Text(ini, style: inter(12, w: FontWeight.w800, color: C.cream)),
       ),
     );
@@ -325,7 +325,7 @@ class ActionTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(10),
-                    boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 2))],
+                    boxShadow: [BoxShadow(color: C.sh(0x26), blurRadius: 4, offset: const Offset(0, 2))],
                   ),
                   child: Icon(icon, size: 16, color: iconColor ?? C.navy),
                 ),
@@ -603,7 +603,7 @@ class PageHeader extends StatelessWidget {
           colors: [C.hdr1, C.hdr2, C.hdr3],
         ),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
-        boxShadow: const [BoxShadow(color: Color(0x2E000000), blurRadius: 5, offset: Offset(0, 2))],
+        boxShadow: [BoxShadow(color: C.sh(0x2E), blurRadius: 5, offset: const Offset(0, 2))],
       ),
       child: Stack(
         children: [

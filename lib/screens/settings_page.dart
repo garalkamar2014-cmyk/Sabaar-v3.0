@@ -107,6 +107,32 @@ class SettingsPage extends StatelessWidget {
           },
         ),
         SettingRow(
+          title: 'Appearance',
+          sub: s.themeMode == 'auto' ? 'Dark mode follows day and night' : 'Light or dark look',
+          trailing: Pill(s.themeMode == 'dark' ? 'DARK' : (s.themeMode == 'auto' ? 'AUTO' : 'LIGHT'), bg: C.tealSoft, fg: C.ink),
+          onTap: () => _pickAppearance(context, s),
+        ),
+        if (s.themeMode == 'auto') ...[
+          SettingRow(
+            title: 'Dark mode starts',
+            sub: 'Evening',
+            trailing: Pill(fmtTime(s.darkFromMin), bg: C.tealSoft, fg: C.ink),
+            onTap: () async {
+              final r = await pickTime(context, s.darkFromMin, title: 'DARK MODE STARTS');
+              if (r != null && r >= 0) s.setAppearance(from: r);
+            },
+          ),
+          SettingRow(
+            title: 'Light mode starts',
+            sub: 'Morning',
+            trailing: Pill(fmtTime(s.darkToMin), bg: C.tealSoft, fg: C.ink),
+            onTap: () async {
+              final r = await pickTime(context, s.darkToMin, title: 'LIGHT MODE STARTS');
+              if (r != null && r >= 0) s.setAppearance(to: r);
+            },
+          ),
+        ],
+        SettingRow(
           title: 'Exchange rates',
           sub: 'Rates By Exchange Rate API · updated daily',
           trailing: Icon(Icons.open_in_new_rounded, size: 17, color: C.navy),
@@ -194,3 +220,33 @@ class SettingsPage extends StatelessWidget {
     );
   }
 }
+
+
+Future<void> _pickAppearance(BuildContext context, AppState s) => showPopup<void>(
+      context,
+      (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('APPEARANCE', style: inter(24, w: FontWeight.w300)),
+          const SizedBox(height: 14),
+          for (final e in const [('light', 'LIGHT', 'Always light'), ('dark', 'DARK', 'Always dark'), ('auto', 'AUTO', 'Dark at night, light by day')])
+            GestureDetector(
+              onTap: () {
+                s.setAppearance(mode: e.$1);
+                Navigator.pop(ctx);
+              },
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                decoration: BoxDecoration(color: s.themeMode == e.$1 ? C.teal : C.popupCell, borderRadius: BorderRadius.circular(18)),
+                child: Row(children: [
+                  Text(e.$2, style: inter(12, w: FontWeight.w800, color: C.popupInk)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(e.$3, style: inter(11, color: C.popupInk))),
+                ]),
+              ),
+            ),
+        ],
+      ),
+    );

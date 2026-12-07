@@ -28,13 +28,28 @@ class SabaarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.select<AppState, String>((s) => s.lang);
+    final dark = context.select<AppState, bool>((s) => s.isDarkNow);
+    kDark = dark;
     return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Sabaar',
-        builder: (context, child) => Directionality(
-          textDirection: lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-          child: child ?? const SizedBox.shrink(),
-        ),
+        builder: (context, child) {
+          Widget w = Directionality(
+            textDirection: lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+            child: child ?? const SizedBox.shrink(),
+          );
+          if (dark) w = ColorFiltered(colorFilter: kDarkFilter, child: w);
+          final icons = dark ? Brightness.light : Brightness.dark;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: icons,
+              systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarIconBrightness: icons,
+            ),
+            child: w,
+          );
+        },
         theme: ThemeData(
           useMaterial3: true,
           // Arabic uses Baloo Bhaijaan 2

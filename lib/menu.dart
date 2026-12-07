@@ -65,7 +65,7 @@ Future<void> showAvatarMenu(BuildContext context) {
                   alignment: AlignmentDirectional.topEnd,
                   child: Opacity(
                     opacity: a.value.clamp(0.0, 1.0).toDouble(),
-                    child: ClipRRect(
+                    child: undark(ClipRRect(
                       borderRadius: BorderRadius.circular(24),
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
@@ -97,7 +97,7 @@ Future<void> showAvatarMenu(BuildContext context) {
                           ),
                         ),
                       ),
-                    ),
+                    )),
                   ),
                 ),
               ),
