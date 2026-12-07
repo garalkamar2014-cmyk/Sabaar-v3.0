@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute, CupertinoTheme, CupertinoThemeData, CupertinoTextThemeData, CupertinoDatePicker, CupertinoDatePickerMode;
 import 'dart:ui';
 import 'package:flutter/material.dart' hide Text;
 import 'package:provider/provider.dart';
