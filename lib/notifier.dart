@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'models.dart';
@@ -14,20 +14,16 @@ class Notifier {
   static bool _again = false;
 
   static Future<void> init() async {
+    if (kIsWeb) return; // reminders are phone-only
     try {
       tzdata.initializeTimeZones();
-      try {
-        final name = await FlutterTimezone.getLocalTimezone();
-        tz.setLocalLocation(tz.getLocation(name));
-      } catch (_) {
-        tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
-      }
       await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       _ready = true;
     } catch (_) {}
   }
 
   static Future<bool> requestPermission() async {
+    if (kIsWeb || !_ready) return false;
     try {
       final a = _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       final ok = await a?.requestNotificationsPermission();
@@ -40,12 +36,16 @@ class Notifier {
     }
   }
 
+  /// The phone's own clock (including daylight saving) decides the local time;
+  /// the notification is scheduled at that exact moment.
+  static tz.TZDateTime _z(int y, int mo, int d, int h, int mi) => tz.TZDateTime.from(DateTime(y, mo, d, h, mi), tz.UTC);
+
   static int _taskId(String id) => 100000 + (id.hashCode & 0x7FFFF);
 
   static bool _same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   static Future<void> _at(int id, tz.TZDateTime when, String title, String body, String channel, String channelName) async {
-    if (when.isBefore(tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5)))) return;
+    if (when.isBefore(tz.TZDateTime.now(tz.UTC).add(const Duration(seconds: 5)))) return;
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         channel,
@@ -107,7 +107,7 @@ class Notifier {
         if (e.t.done || e.t.timeMin == null || n >= 300) continue;
         final m = e.t.timeMin!;
         final d = e.t.due;
-        await _at(_taskId(e.t.id), tz.TZDateTime(tz.local, d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_reminders',
+        await _at(_taskId(e.t.id), _z(d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_reminders',
             ar ? 'تذكير المهام' : 'Task reminders');
         n++;
       }
@@ -129,7 +129,7 @@ class Notifier {
               ? (ar ? 'مهام متأخرة' : 'Overdue tasks')
               : (ar ? 'مهام اليوم (${due.length})' : 'Today: ${due.length} ${due.length == 1 ? 'task' : 'tasks'}');
           final m = s.notifMorningMin;
-          await _at(1000 + k, tz.TZDateTime(tz.local, day.year, day.month, day.day, m ~/ 60, m % 60), title, lines.join('\n'), 'daily_summary',
+          await _at(1000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, lines.join('\n'), 'daily_summary',
               ar ? 'الملخص اليومي' : 'Daily summary');
         }
       }
@@ -155,7 +155,7 @@ class Notifier {
           body = ar ? 'افتح صبار لمراجعة ما أنجزته اليوم.' : 'Open Sabaar to review what you got done today.';
         }
         final m = s.notifEveningMin;
-        await _at(2000 + k, tz.TZDateTime(tz.local, day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'daily_summary',
+        await _at(2000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'daily_summary',
             ar ? 'الملخص اليومي' : 'Daily summary');
       }
     }
