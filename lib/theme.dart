@@ -168,7 +168,7 @@ String kCurrency = 'EGP';
 bool kHaptics = true;
 
 void tick() {
-  if (kHaptics) HapticFeedback.selectionClick();
+  if (kHaptics) HapticFeedback.lightImpact();
 }
 
 void thud() {

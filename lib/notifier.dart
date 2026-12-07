@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -108,7 +109,30 @@ class Notifier {
     return out.join('\n');
   }
 
-  static Future<void> sync(AppState s) async {
+  static Timer? _debounce;
+  static String _lastSig = '';
+
+  /// Re-plans the reminders a few seconds after the last change, and only when
+  /// something that affects them changed - so taps and scrolling are never slowed down.
+  static void sync(AppState s) {
+    if (!_ready) return;
+    final sig = StringBuffer('${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}|');
+    for (final p in s.allProjects) {
+      if (p.trashed) continue;
+      for (final t in p.tasks) {
+        sig.write('${t.id},${t.name},${p.name},${t.done},${t.due.millisecondsSinceEpoch},${t.timeMin},${t.doneAt?.day};');
+      }
+    }
+    final now = sig.toString();
+    if (now == _lastSig) return;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 4), () {
+      _lastSig = now;
+      _syncNow(s);
+    });
+  }
+
+  static Future<void> _syncNow(AppState s) async {
     if (!_ready) return;
     if (_busy) {
       _again = true;
