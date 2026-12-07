@@ -277,6 +277,8 @@ const Map<String, String> _ar = {
   'Every task is already on an invoice.': 'كل المهام موجودة في فواتير بالفعل.',
   'No other tasks to add': 'لا توجد مهام أخرى للإضافة',
   'NOT DONE': 'غير مكتملة',
+  'Test notification': 'إشعار تجريبي',
+  'Sends one now and one in a minute': 'يرسل إشعارًا الآن وآخر بعد دقيقة',
   'NOTIFICATIONS': 'الإشعارات',
   'Morning summary': 'ملخص الصباح',
   'Tasks due today': 'مهام اليوم',

@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
+import '../notifier.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -150,6 +151,16 @@ class SettingsPage extends StatelessWidget {
           title: 'Task reminders',
           sub: 'Notify at the time set on a task',
           trailing: MiniSwitch(value: s.notifTasks, onChanged: (v) => s.setNotif(tasks: v)),
+        ),
+        SettingRow(
+          title: 'Test notification',
+          sub: 'Sends one now and one in a minute',
+          trailing: Icon(Icons.notifications_active_rounded, size: 18, color: C.navy),
+          onTap: () async {
+            final msg = await Notifier.test();
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 14), content: Text(msg)));
+          },
         ),
         sectionLabel('DATA'),
         SettingRow(

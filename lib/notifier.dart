@@ -12,6 +12,8 @@ class Notifier {
   static bool _ready = false;
   static bool _busy = false;
   static bool _again = false;
+  static String lastError = '';
+  static String initError = '';
 
   static Future<void> init() async {
     if (kIsWeb) return; // reminders are phone-only
@@ -19,7 +21,9 @@ class Notifier {
       tzdata.initializeTimeZones();
       await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       _ready = true;
-    } catch (_) {}
+    } catch (e) {
+      initError = '$e';
+    }
   }
 
   static Future<bool> requestPermission() async {
@@ -67,8 +71,41 @@ class Notifier {
           uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
         );
         return;
-      } catch (_) {}
+      } catch (e) {
+        lastError = '$e';
+      }
     }
+  }
+
+  /// Shows one notification now and schedules one in a minute; returns a short report.
+  static Future<String> test() async {
+    if (kIsWeb) return 'Notifications are only available in the Android app.';
+    if (!_ready) return 'Notifications could not start. $initError';
+    final a = _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final out = <String>[];
+    try {
+      out.add('Allowed: ${await a?.areNotificationsEnabled()}');
+      out.add('Exact alarms: ${await a?.canScheduleExactNotifications()}');
+    } catch (e) {
+      out.add('Status error: $e');
+    }
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails('test', 'Test', importance: Importance.high, priority: Priority.high),
+    );
+    try {
+      await _p.show(9001, 'Sabaar', 'Test notification: it works', details);
+      out.add('Instant: sent');
+    } catch (e) {
+      out.add('Instant error: $e');
+    }
+    lastError = '';
+    final when = tz.TZDateTime.now(tz.UTC).add(const Duration(minutes: 1));
+    await _at(9002, when, 'Sabaar', 'Scheduled test: it works', 'test', 'Test');
+    out.add(lastError.isEmpty ? 'Scheduled for 1 minute from now' : 'Schedule error: $lastError');
+    try {
+      out.add('Pending: ${(await _p.pendingNotificationRequests()).length}');
+    } catch (_) {}
+    return out.join('\n');
   }
 
   static Future<void> sync(AppState s) async {
