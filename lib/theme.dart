@@ -185,3 +185,11 @@ BoxDecoration cardDeco([double radius = 25]) => BoxDecoration(
       color: const Color(0xD6D6D9DB),
       borderRadius: BorderRadius.circular(radius),
     );
+
+/// 'h:mm AM/PM' (or ص/م in Arabic) from minutes since midnight.
+String fmtTime(int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  final suffix = h < 12 ? (kLang == 'ar' ? 'ص' : 'AM') : (kLang == 'ar' ? 'م' : 'PM');
+  return '$h12:${m.toString().padLeft(2, '0')} $suffix';
+}

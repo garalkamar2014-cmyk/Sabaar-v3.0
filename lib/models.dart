@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme.dart';
 import 'rates.dart';
+import 'notifier.dart';
 
 enum PStatus { active, hold, done }
 
@@ -31,6 +32,8 @@ class Task {
   bool invoiced;
   String currency; // '' = the space currency
   bool extra; // a separately priced task inside a retainer project
+  int? timeMin; // reminder time as minutes after midnight (null = no reminder)
+  DateTime? doneAt;
   String get cur => currency.isEmpty ? kCurrency : currency;
   Task({
     required this.id,
@@ -43,6 +46,8 @@ class Task {
     this.invoiced = false,
     this.currency = '',
     this.extra = false,
+    this.timeMin,
+    this.doneAt,
   });
 
   Map<String, dynamic> toJson() => {
@@ -50,6 +55,8 @@ class Task {
         'name': name,
         'cur': currency,
         'extra': extra,
+        'tm': timeMin,
+        'doneAt': doneAt?.millisecondsSinceEpoch,
         'done': done,
         'due': due.millisecondsSinceEpoch,
         'prio': prio.index,
@@ -69,6 +76,8 @@ class Task {
         invoiced: (j['invoiced'] ?? false) as bool,
         currency: (j['cur'] ?? '') as String,
         extra: (j['extra'] ?? false) as bool,
+        timeMin: j['tm'] as int?,
+        doneAt: j['doneAt'] == null ? null : _dt(j['doneAt']),
       );
 }
 
@@ -359,6 +368,13 @@ class AppState extends ChangeNotifier {
   // currency, payment terms and alerts live on each Space; haptics and auto-backup are global
   bool haptics = true;
   bool autoBackup = true;
+  // notifications (global)
+  bool notifMorning = true;
+  int notifMorningMin = 9 * 60;
+  bool notifEvening = true;
+  int notifEveningMin = 20 * 60;
+  bool notifTasks = true;
+  bool notifAsked = false;
   String lang = 'en'; // 'en' or 'ar'
   String get currency => space.currency;
   int get dueDays => space.dueDays;
@@ -387,6 +403,7 @@ class AppState extends ChangeNotifier {
       await p.setString(_key, jsonEncode(_toJson()));
       await p.setString(_bKey, jsonEncode(backups.map((b) => b.toJson()).toList()));
     } catch (_) {}
+    Notifier.sync(this);
   }
 
   Map<String, dynamic> _toJson() => {
@@ -396,7 +413,17 @@ class AppState extends ChangeNotifier {
         'projects': allProjects.map((p) => p.toJson()).toList(),
         'invoices': allInvoices.map((i) => i.toJson()).toList(),
         'clients': Client.all.map((c) => c.toJson()).toList(),
-        'settings': {'hap': haptics, 'auto': autoBackup, 'lang': lang},
+        'settings': {
+          'hap': haptics,
+          'auto': autoBackup,
+          'lang': lang,
+          'nm': notifMorning,
+          'nmm': notifMorningMin,
+          'ne': notifEvening,
+          'nem': notifEveningMin,
+          'nt': notifTasks,
+          'na': notifAsked,
+        },
       };
 
   void _fromJson(Map<String, dynamic> j) {
@@ -426,6 +453,12 @@ class AppState extends ChangeNotifier {
     haptics = (st['hap'] ?? true) as bool;
     autoBackup = (st['auto'] ?? true) as bool;
     lang = (st['lang'] ?? lang) as String;
+    notifMorning = (st['nm'] ?? true) as bool;
+    notifMorningMin = (st['nmm'] ?? 540) as int;
+    notifEvening = (st['ne'] ?? true) as bool;
+    notifEveningMin = (st['nem'] ?? 1200) as int;
+    notifTasks = (st['nt'] ?? true) as bool;
+    notifAsked = (st['na'] ?? false) as bool;
     // older data kept these settings globally: copy them into every space that has none of its own
     final rawSpaces = j['spaces'] as List;
     for (int i = 0; i < spaces.length && i < rawSpaces.length; i++) {
@@ -701,6 +734,7 @@ class AppState extends ChangeNotifier {
 
   void toggleTask(Project p, Task t) {
     t.done = !t.done;
+    t.doneAt = t.done ? DateTime.now() : null;
     _syncStatus(p);
     notifyListeners();
   }
@@ -852,6 +886,23 @@ class AppState extends ChangeNotifier {
 
   void setDueDays(int d) {
     space.dueDays = d;
+    notifyListeners();
+  }
+
+  Future<void> askNotifications() async {
+    if (notifAsked) return;
+    notifAsked = true;
+    notifyListeners();
+    await Notifier.requestPermission();
+  }
+
+  void setNotif({bool? morning, int? morningMin, bool? evening, int? eveningMin, bool? tasks}) {
+    if (morning != null) notifMorning = morning;
+    if (morningMin != null) notifMorningMin = morningMin;
+    if (evening != null) notifEvening = evening;
+    if (eveningMin != null) notifEveningMin = eveningMin;
+    if (tasks != null) notifTasks = tasks;
+    if (morning == true || evening == true || tasks == true) Notifier.requestPermission();
     notifyListeners();
   }
 

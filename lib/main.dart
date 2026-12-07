@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'models.dart';
+import 'notifier.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
 
@@ -14,9 +15,11 @@ Future<void> main() async {
     systemNavigationBarColor: Colors.transparent,
     systemNavigationBarIconBrightness: Brightness.dark,
   ));
+  await Notifier.init();
   final state = AppState();
   await state.load();
   runApp(ChangeNotifierProvider.value(value: state, child: const SabaarApp()));
+  Future.delayed(const Duration(seconds: 2), state.askNotifications);
 }
 
 class SabaarApp extends StatelessWidget {

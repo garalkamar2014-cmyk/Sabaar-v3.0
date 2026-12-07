@@ -655,6 +655,23 @@ class _TaskPanelState extends State<_TaskPanel> {
             ),
           ),
         ]),
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _col(
+            'Reminder',
+            GestureDetector(
+              onTap: () async {
+                final r = await pickTime(context, t.timeMin ?? 9 * 60, allowClear: t.timeMin != null);
+                if (r == null) return;
+                t.timeMin = r < 0 ? null : r;
+                if (r >= 0) s.setNotif(tasks: true);
+                s.touch();
+              },
+              child: Pill(t.timeMin == null ? 'NO REMINDER' : fmtTime(t.timeMin!), bg: t.timeMin == null ? C.popupCell : C.limeBright, fg: C.navy, size: 10),
+            ),
+          ),
+          const Expanded(child: SizedBox()),
+        ]),
         const SizedBox(height: 16),
         _label('Description'),
         const SizedBox(height: 6),
@@ -1248,4 +1265,45 @@ class _RetainerPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+
+// ───────────────────────── Time picker ─────────────────────────
+/// Returns minutes after midnight, -1 when the time was cleared, null when closed.
+Future<int?> pickTime(BuildContext context, int initial, {bool allowClear = false, String title = 'REMINDER TIME'}) {
+  int value = initial;
+  return showPopup<int>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 170,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: CupertinoTheme(
+              data: CupertinoThemeData(textTheme: CupertinoTextThemeData(dateTimePickerTextStyle: inter(21, color: C.popupInk))),
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.time,
+                use24hFormat: false,
+                initialDateTime: DateTime(2000, 1, 1, initial ~/ 60, initial % 60),
+                onDateTimeChanged: (d) => value = d.hour * 60 + d.minute,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          if (allowClear) ...[
+            Expanded(child: PBtn('CLEAR', () => Navigator.pop(ctx, -1))),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: PBtn('SET', () => Navigator.pop(ctx, value), primary: true)),
+        ]),
+      ],
+    ),
+  );
 }

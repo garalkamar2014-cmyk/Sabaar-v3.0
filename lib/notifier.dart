@@ -1,0 +1,163 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+import 'models.dart';
+import 'theme.dart' show kLang, fmtTime;
+
+/// Local (on-device) reminders: no server needed.
+/// Everything is re-scheduled whenever the data changes, so the texts stay current.
+class Notifier {
+  static final FlutterLocalNotificationsPlugin _p = FlutterLocalNotificationsPlugin();
+  static bool _ready = false;
+  static bool _busy = false;
+  static bool _again = false;
+
+  static Future<void> init() async {
+    try {
+      tzdata.initializeTimeZones();
+      try {
+        final name = await FlutterTimezone.getLocalTimezone();
+        tz.setLocalLocation(tz.getLocation(name));
+      } catch (_) {
+        tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
+      }
+      await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+      _ready = true;
+    } catch (_) {}
+  }
+
+  static Future<bool> requestPermission() async {
+    try {
+      final a = _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final ok = await a?.requestNotificationsPermission();
+      try {
+        await a?.requestExactAlarmsPermission();
+      } catch (_) {}
+      return ok ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static int _taskId(String id) => 100000 + (id.hashCode & 0x7FFFF);
+
+  static bool _same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static Future<void> _at(int id, tz.TZDateTime when, String title, String body, String channel, String channelName) async {
+    if (when.isBefore(tz.TZDateTime.now(tz.local).add(const Duration(seconds: 5)))) return;
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        channel,
+        channelName,
+        importance: Importance.high,
+        priority: Priority.high,
+        styleInformation: BigTextStyleInformation(body),
+      ),
+    );
+    for (final mode in [AndroidScheduleMode.exactAllowWhileIdle, AndroidScheduleMode.inexactAllowWhileIdle]) {
+      try {
+        await _p.zonedSchedule(
+          id,
+          title,
+          body,
+          when,
+          details,
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        return;
+      } catch (_) {}
+    }
+  }
+
+  static Future<void> sync(AppState s) async {
+    if (!_ready) return;
+    if (_busy) {
+      _again = true;
+      return;
+    }
+    _busy = true;
+    try {
+      do {
+        _again = false;
+        await _run(s);
+      } while (_again);
+    } catch (_) {}
+    _busy = false;
+  }
+
+  static Future<void> _run(AppState s) async {
+    await _p.cancelAll();
+    final ar = kLang == 'ar';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final all = <({Project p, Task t})>[];
+    for (final p in s.allProjects) {
+      if (p.trashed) continue;
+      for (final t in p.tasks) {
+        all.add((p: p, t: t));
+      }
+    }
+
+    // reminders set on single tasks
+    if (s.notifTasks) {
+      var n = 0;
+      for (final e in all) {
+        if (e.t.done || e.t.timeMin == null || n >= 300) continue;
+        final m = e.t.timeMin!;
+        final d = e.t.due;
+        await _at(_taskId(e.t.id), tz.TZDateTime(tz.local, d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_reminders',
+            ar ? 'تذكير المهام' : 'Task reminders');
+        n++;
+      }
+    }
+
+    final late = all.where((e) => !e.t.done && e.t.due.isBefore(today)).length;
+    for (int k = 0; k < 14; k++) {
+      final day = DateTime(today.year, today.month, today.day + k);
+
+      if (s.notifMorning) {
+        final due = all.where((e) => !e.t.done && _same(e.t.due, day)).toList();
+        if (due.isNotEmpty || late > 0) {
+          final lines = <String>[
+            for (final e in due.take(5)) '• ${e.t.name}${e.t.timeMin == null ? '' : '  ·  ${fmtTime(e.t.timeMin!)}'}',
+          ];
+          if (due.length > 5) lines.add(ar ? '+ ${due.length - 5} أخرى' : '+ ${due.length - 5} more');
+          if (late > 0) lines.add(ar ? 'متأخرة: $late' : 'Overdue: $late');
+          final title = due.isEmpty
+              ? (ar ? 'مهام متأخرة' : 'Overdue tasks')
+              : (ar ? 'مهام اليوم (${due.length})' : 'Today: ${due.length} ${due.length == 1 ? 'task' : 'tasks'}');
+          final m = s.notifMorningMin;
+          await _at(1000 + k, tz.TZDateTime(tz.local, day.year, day.month, day.day, m ~/ 60, m % 60), title, lines.join('\n'), 'daily_summary',
+              ar ? 'الملخص اليومي' : 'Daily summary');
+        }
+      }
+
+      if (s.notifEvening) {
+        String title = ar ? 'ملخص اليوم' : "Today's summary";
+        String body;
+        if (k == 0) {
+          final done = all.where((e) => e.t.done && e.t.doneAt != null && _same(e.t.doneAt!, today)).toList();
+          final left = all.where((e) => !e.t.done && !e.t.due.isAfter(today)).length;
+          if (done.isEmpty && left == 0) {
+            body = ar ? 'لا مهام مجدولة اليوم. مساء سعيد!' : 'Nothing planned today. Enjoy your evening!';
+          } else {
+            final lines = <String>[
+              ar ? 'تم إنجاز: ${done.length}' : 'Done: ${done.length}',
+              for (final e in done.take(4)) '✓ ${e.t.name}',
+              if (done.length > 4) (ar ? '+ ${done.length - 4} أخرى' : '+ ${done.length - 4} more'),
+              ar ? 'المتبقي: $left' : 'Left: $left',
+            ];
+            body = lines.join('\n');
+          }
+        } else {
+          body = ar ? 'افتح صبار لمراجعة ما أنجزته اليوم.' : 'Open Sabaar to review what you got done today.';
+        }
+        final m = s.notifEveningMin;
+        await _at(2000 + k, tz.TZDateTime(tz.local, day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'daily_summary',
+            ar ? 'الملخص اليومي' : 'Daily summary');
+      }
+    }
+  }
+}

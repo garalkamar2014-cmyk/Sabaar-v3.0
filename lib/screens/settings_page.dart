@@ -119,6 +119,38 @@ class SettingsPage extends StatelessWidget {
           sub: 'Soft vibration on taps',
           trailing: MiniSwitch(value: s.haptics, onChanged: s.setHaptics),
         ),
+        sectionLabel('NOTIFICATIONS'),
+        SettingRow(
+          title: 'Morning summary',
+          sub: 'Tasks due today',
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            Pill(fmtTime(s.notifMorningMin), bg: C.tealSoft, fg: C.ink),
+            const SizedBox(width: 8),
+            MiniSwitch(value: s.notifMorning, onChanged: (v) => s.setNotif(morning: v)),
+          ]),
+          onTap: () async {
+            final r = await pickTime(context, s.notifMorningMin, title: 'MORNING SUMMARY');
+            if (r != null && r >= 0) s.setNotif(morningMin: r, morning: true);
+          },
+        ),
+        SettingRow(
+          title: 'Evening summary',
+          sub: 'What you got done today',
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            Pill(fmtTime(s.notifEveningMin), bg: C.tealSoft, fg: C.ink),
+            const SizedBox(width: 8),
+            MiniSwitch(value: s.notifEvening, onChanged: (v) => s.setNotif(evening: v)),
+          ]),
+          onTap: () async {
+            final r = await pickTime(context, s.notifEveningMin, title: 'EVENING SUMMARY');
+            if (r != null && r >= 0) s.setNotif(eveningMin: r, evening: true);
+          },
+        ),
+        SettingRow(
+          title: 'Task reminders',
+          sub: 'Notify at the time set on a task',
+          trailing: MiniSwitch(value: s.notifTasks, onChanged: (v) => s.setNotif(tasks: v)),
+        ),
         sectionLabel('DATA'),
         SettingRow(
           title: 'Empty this space',
