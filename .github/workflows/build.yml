@@ -59,6 +59,43 @@ jobs:
           open(p,'w').write(s)
           PY
 
+      - name: Notifications setup (permissions, receivers, desugaring)
+        run: |
+          python3 - <<'PY'
+          import os
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          perms=['POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','VIBRATE','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM']
+          for n in perms:
+              tag='<uses-permission android:name="android.permission.%s"/>' % n
+              if tag not in s:
+                  s=s.replace('<application',tag+'\n    <application',1)
+          rec='''<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+              <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+                  <intent-filter>
+                      <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                      <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                      <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                  </intent-filter>
+              </receiver>'''
+          if 'ScheduledNotificationReceiver' not in s:
+              s=s.replace('</application>',rec+'\n    </application>',1)
+          open(p,'w').write(s)
+          kts='android/app/build.gradle.kts'
+          gr='android/app/build.gradle'
+          if os.path.exists(kts):
+              s=open(kts).read()
+              s=s.replace('compileOptions {','compileOptions {\n        isCoreLibraryDesugaringEnabled = true',1)
+              s+='\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
+              open(kts,'w').write(s)
+          else:
+              s=open(gr).read()
+              s=s.replace('compileOptions {','compileOptions {\n        coreLibraryDesugaringEnabled true',1)
+              s+="\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
+              open(gr,'w').write(s)
+          PY
+
       - name: Disable Android lint on release (lint tool crashes)
         run: |
           python3 - <<'PY'
