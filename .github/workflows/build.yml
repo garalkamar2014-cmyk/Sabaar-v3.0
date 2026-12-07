@@ -182,6 +182,25 @@ jobs:
               open(gr,'w').write(s)
           PY
 
+      - name: Keep notification code and icons in release builds
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cat > android/app/src/main/res/raw/keep.xml <<'EOK'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources xmlns:tools="http://schemas.android.com/tools"
+              tools:keep="@mipmap/*,@drawable/*" />
+          EOK
+          python3 - <<'PY'
+          import os,re
+          for f in ['android/app/build.gradle.kts','android/app/build.gradle']:
+              if not os.path.exists(f): continue
+              s=open(f).read()
+              kts=f.endswith('.kts')
+              add='\n            isMinifyEnabled = false\n            isShrinkResources = false' if kts else '\n            minifyEnabled false\n            shrinkResources false'
+              s=re.sub(r'(signingConfig\s*=?\s*signingConfigs[^\n]*)',lambda m:m.group(1)+add,s,count=1)
+              open(f,'w').write(s)
+          PY
+
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
@@ -199,3 +218,41 @@ jobs:
           name: Sabaar build ${{ github.run_number }}
           files: sabaar.apk
           make_latest: true
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create web scaffold
+        run: |
+          cp -r lib /tmp/lib_bak
+          cp pubspec.yaml /tmp/pubspec_bak.yaml
+          flutter create --platforms=web --project-name sabaar --org com.sabaar .
+          rm -rf lib && cp -r /tmp/lib_bak lib
+          cp /tmp/pubspec_bak.yaml pubspec.yaml
+          sed -i 's#<title>[^<]*</title>#<title>Sabaar</title>#' web/index.html
+
+      - run: flutter pub get
+
+      - name: Build web app
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/app/"
+
+      - name: Assemble site (download page + web app)
+        run: |
+          mkdir -p site/app
+          cp -r build/web/. site/app/
+          cp index.html site/index.html
+          touch site/.nojekyll
+
+      - name: Publish to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
