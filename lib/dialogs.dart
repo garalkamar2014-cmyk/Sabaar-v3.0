@@ -526,6 +526,8 @@ class _DatePanelState extends State<_DatePanel> {
     final date = DateTime(year, month, n);
     final pick = widget.selected ?? (widget.withDots ? null : widget.initial);
     final sel = pick != null && pick.year == year && pick.month == month && pick.day == n;
+    final now = DateTime.now();
+    final isToday = now.year == year && now.month == month && now.day == n;
     final hasP = widget.projectDays?.contains(date) ?? false;
     final hasI = widget.invoiceDays?.contains(date) ?? false;
     return GestureDetector(
@@ -545,8 +547,12 @@ class _DatePanelState extends State<_DatePanel> {
               width: double.infinity,
               margin: const EdgeInsets.symmetric(horizontal: 3),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: sel ? C.teal : Colors.transparent, borderRadius: BorderRadius.circular(14)),
-              child: Text(n.toString().padLeft(2, '0'), style: inter(13, w: sel ? FontWeight.w700 : FontWeight.w300, color: C.popupInk)),
+              decoration: BoxDecoration(
+                color: sel ? C.teal : (isToday ? C.limeBright.withOpacity(0.55) : Colors.transparent),
+                borderRadius: BorderRadius.circular(14),
+                border: isToday ? Border.all(color: C.popupInk, width: 1.4) : null,
+              ),
+              child: Text(n.toString().padLeft(2, '0'), style: inter(13, w: (sel || isToday) ? FontWeight.w700 : FontWeight.w300, color: C.popupInk)),
             ),
             if (widget.withDots)
               SizedBox(
@@ -828,8 +834,9 @@ Future<Task?> _pickInvoiceTask(BuildContext context, AppState s, Invoice inv) {
             child: Column(children: [
               for (final t in list)
                 Builder(builder: (_) {
-                  // an invoice has one currency; it can only change while it is empty
-                  final ok = inv.lines.isEmpty || t.cur == inv.cur;
+                  // a task in another currency is converted to the invoice currency when added
+                  final diff = inv.lines.isNotEmpty && t.cur != inv.cur;
+                  const ok = true;
                   return GestureDetector(
                     onTap: ok ? () => Navigator.pop(ctx, t) : null,
                     child: Opacity(
@@ -846,7 +853,7 @@ Future<Task?> _pickInvoiceTask(BuildContext context, AppState s, Invoice inv) {
                             ]),
                           ),
                           const SizedBox(width: 8),
-                          Pill('${money(t.price)} ${t.cur}', bg: C.limeBright, fg: C.navy, size: 9),
+                          Pill(diff ? '≈ ${money(s.priceIn(t, inv))} ${inv.cur}' : '${money(t.price)} ${t.cur}', bg: C.limeBright, fg: C.navy, size: 9),
                         ]),
                       ),
                     ),

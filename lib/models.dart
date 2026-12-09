@@ -834,11 +834,18 @@ class AppState extends ChangeNotifier {
     return l;
   }
 
+  /// Task price expressed in the invoice's currency (converted at today's rate when they differ).
+  double priceIn(Task t, Invoice inv) {
+    if (inv.lines.isEmpty || t.cur == inv.cur) return t.price;
+    final v = Rates.convert(t.price, t.cur, inv.cur);
+    return v == null ? t.price : (v * 100).round() / 100;
+  }
+
   void addTaskToInvoice(Invoice inv, Task t) {
     if (t.invoiced) return;
     if (inv.lines.isEmpty) inv.currency = t.currency;
     t.invoiced = true;
-    inv.lines.add(Line(t.name.toUpperCase(), 1, t.price, taskId: t.id));
+    inv.lines.add(Line(t.name.toUpperCase(), 1, priceIn(t, inv), taskId: t.id));
     notifyListeners();
   }
 
