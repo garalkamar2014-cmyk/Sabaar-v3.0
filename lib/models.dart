@@ -105,6 +105,16 @@ class Line {
 }
 
 /// One payment received on an invoice (an invoice can be paid in several parts).
+/// One task proposed by the AI assistant (not saved yet).
+class PlannedTask {
+  String name;
+  DateTime? due;
+  double price;
+  String cur;
+  Prio prio;
+  PlannedTask(this.name, {this.due, this.price = 0, this.cur = '', this.prio = Prio.normal});
+}
+
 class Payment {
   double amount;
   DateTime at;
@@ -482,6 +492,9 @@ class AppState extends ChangeNotifier {
     rebuildAll();
   }
   String lang = 'en'; // 'en' or 'ar'
+  // AI assistant (voice -> project and tasks). The key is kept apart from the data so backups never contain it.
+  String groqKey = '';
+  String voiceLocale = 'auto'; // 'auto' | 'ar-EG' | 'ar-SA' | 'ar-AE' | 'en-US'
   String get currency => space.currency;
   int get dueDays => space.dueDays;
   bool get alerts => space.alerts;
@@ -502,6 +515,65 @@ class AppState extends ChangeNotifier {
   }
 
   void touch() => notifyListeners();
+
+  Future<void> setGroqKey(String k) async {
+    groqKey = k.trim();
+    notifyListeners();
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('sabaar_groq', groqKey);
+    } catch (_) {}
+  }
+
+  void setVoiceLocale(String v) {
+    voiceLocale = v;
+    notifyListeners();
+  }
+
+  /// Creates (or extends) a project from a plan made by the AI assistant and returns it.
+  Project addPlannedProject({required String name, String clientName = '', bool existing = false, required List<PlannedTask> tasks}) {
+    Project? p;
+    final key = name.trim().toLowerCase();
+    if (key.isNotEmpty) {
+      for (final x in projects) {
+        if (x.name.trim().toLowerCase() == key) {
+          p = x;
+          break;
+        }
+      }
+    }
+    final made = tasks
+        .map((t) => Task(
+              id: _id(),
+              name: t.name,
+              due: t.due ?? today.add(const Duration(days: 1)),
+              prio: t.prio,
+              price: t.price,
+              currency: t.cur == kCurrency ? '' : t.cur,
+            ))
+        .toList();
+    if (p == null) {
+      var last = today.add(const Duration(days: 7));
+      for (final t in made) {
+        if (t.due.isAfter(last)) last = t.due;
+      }
+      p = Project(id: _id(), spaceId: currentSpace, name: name.trim().isEmpty ? 'New Project' : name.trim(), due: last, tasks: made);
+      final cn = clientName.trim().toLowerCase();
+      if (cn.isNotEmpty) {
+        Client? c;
+        for (final x in Client.all) {
+          if (x.name.trim().toLowerCase() == cn) c = x;
+        }
+        p.clientId = (c ?? _addClientRaw(clientName.trim())).id;
+      }
+      allProjects.insert(0, p);
+    } else {
+      p.tasks.addAll(made);
+    }
+    _syncStatus(p);
+    notifyListeners();
+    return p;
+  }
 
   Future<void> _save() async {
     try {
@@ -529,6 +601,7 @@ class AppState extends ChangeNotifier {
           'nem': notifEveningMin,
           'nt': notifTasks,
           'ni': notifInvoices,
+          'vl': voiceLocale,
           'na': notifAsked,
           'thm': themeMode,
           'dfm': darkFromMin,
@@ -572,6 +645,7 @@ class AppState extends ChangeNotifier {
     notifEveningMin = (st['nem'] ?? 1200) as int;
     notifTasks = (st['nt'] ?? true) as bool;
     notifInvoices = (st['ni'] ?? true) as bool;
+    voiceLocale = (st['vl'] ?? 'auto') as String;
     notifAsked = (st['na'] ?? false) as bool;
     themeMode = (st['thm'] ?? 'light') as String;
     darkFromMin = (st['dfm'] ?? 1140) as int;
@@ -629,6 +703,7 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
+      groqKey = p.getString('sabaar_groq') ?? '';
       final raw = p.getString(_key);
       if (raw != null) _fromJson(jsonDecode(raw) as Map<String, dynamic>);
       final b = p.getString(_bKey);

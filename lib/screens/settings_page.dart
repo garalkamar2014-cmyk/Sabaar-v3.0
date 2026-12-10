@@ -146,6 +146,29 @@ class SettingsPage extends StatelessWidget {
           sub: 'Soft vibration on taps',
           trailing: MiniSwitch(value: s.haptics, onChanged: s.setHaptics),
         ),
+        sectionLabel('AI ASSISTANT'),
+        SettingRow(
+          title: 'Groq key',
+          sub: s.groqKey.isEmpty ? 'Free key from console.groq.com · needed for the assistant' : 'Saved on this phone only',
+          trailing: Pill(s.groqKey.isEmpty ? 'NOT SET' : 'SET', bg: s.groqKey.isEmpty ? C.tealSoft : C.limeBright, fg: C.ink),
+          onTap: () async {
+            final k = await promptText(context, title: 'GROQ KEY', initial: s.groqKey, hint: 'gsk_...');
+            if (k != null) await s.setGroqKey(k);
+          },
+        ),
+        SettingRow(
+          title: 'Voice dialect',
+          sub: 'Tap to change. Auto follows the app language',
+          trailing: Pill(
+            const {'auto': 'AUTO', 'ar-EG': 'EGYPTIAN', 'ar-SA': 'SAUDI', 'ar-AE': 'EMIRATI', 'en-US': 'ENGLISH'}[s.voiceLocale] ?? 'AUTO',
+            bg: C.tealSoft,
+            fg: C.ink,
+          ),
+          onTap: () {
+            const keys = ['auto', 'ar-EG', 'ar-SA', 'ar-AE', 'en-US'];
+            s.setVoiceLocale(keys[(keys.indexOf(s.voiceLocale) + 1) % keys.length]);
+          },
+        ),
         sectionLabel('NOTIFICATIONS'),
         SettingRow(
           title: 'Morning summary',
