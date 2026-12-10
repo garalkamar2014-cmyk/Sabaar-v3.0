@@ -47,6 +47,7 @@ jobs:
               <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="mailto"/></intent>
               <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
               <intent><action android:name="android.intent.action.PROCESS_TEXT"/><data android:mimeType="text/plain"/></intent>
+              <intent><action android:name="android.speech.RecognitionService"/></intent>
           </queries>'''
           import re
           # replace existing <queries>…</queries> if present, else add before <application
@@ -65,7 +66,7 @@ jobs:
           import os
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p).read()
-          perms=['POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','VIBRATE','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM']
+          perms=['POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','VIBRATE','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECORD_AUDIO','BLUETOOTH','BLUETOOTH_ADMIN','BLUETOOTH_CONNECT']
           for n in perms:
               tag='<uses-permission android:name="android.permission.%s"/>' % n
               if tag not in s:
