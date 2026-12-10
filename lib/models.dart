@@ -35,6 +35,8 @@ class Task {
   bool extra; // a separately priced task inside a retainer project
   int? timeMin; // reminder time as minutes after midnight (null = no reminder)
   DateTime? doneAt;
+  String repeat; // '' | 'daily' | 'weekly' | 'monthly'
+  bool spawned; // the next repeat was already created
   String get cur => currency.isEmpty ? kCurrency : currency;
   Task({
     required this.id,
@@ -49,6 +51,8 @@ class Task {
     this.extra = false,
     this.timeMin,
     this.doneAt,
+    this.repeat = '',
+    this.spawned = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -58,6 +62,8 @@ class Task {
         'extra': extra,
         'tm': timeMin,
         'doneAt': doneAt?.millisecondsSinceEpoch,
+        'rep': repeat,
+        'sp': spawned,
         'done': done,
         'due': due.millisecondsSinceEpoch,
         'prio': prio.index,
@@ -79,6 +85,8 @@ class Task {
         extra: (j['extra'] ?? false) as bool,
         timeMin: j['tm'] as int?,
         doneAt: j['doneAt'] == null ? null : _dt(j['doneAt']),
+        repeat: (j['rep'] ?? '') as String,
+        spawned: (j['sp'] ?? false) as bool,
       );
 }
 
@@ -96,15 +104,28 @@ class Line {
       Line(j['name'] as String, (j['qty'] as num).toDouble(), (j['rate'] as num).toDouble(), taskId: j['taskId'] as String?, retKey: j['retKey'] as String?);
 }
 
+/// One payment received on an invoice (an invoice can be paid in several parts).
+class Payment {
+  double amount;
+  DateTime at;
+  Payment(this.amount, this.at);
+  Map<String, dynamic> toJson() => {'a': amount, 't': at.millisecondsSinceEpoch};
+  factory Payment.fromJson(Map<String, dynamic> j) => Payment((j['a'] as num).toDouble(), _dt(j['t']));
+}
+
 class Invoice {
   final String id;
-  final int number;
+  int number;
   final String projectId;
   final String spaceId;
   DateTime due;
-  bool paid;
   List<Line> lines;
   String currency; // '' = the space currency
+  List<Payment> payments;
+  double discount; // amount taken off the subtotal
+  double taxPct; // tax / VAT in percent
+  String notes;
+  bool quote; // a price offer that is not an invoice yet
   String get cur => currency.isEmpty ? kCurrency : currency;
   Invoice({
     required this.id,
@@ -112,12 +133,25 @@ class Invoice {
     required this.projectId,
     required this.spaceId,
     required this.due,
-    this.paid = false,
     required this.lines,
     this.currency = '',
-  });
-  double get total => lines.fold(0.0, (a, l) => a + l.total);
-  String get code => '#${number.toString().padLeft(4, '0')}';
+    List<Payment>? payments,
+    this.discount = 0,
+    this.taxPct = 0,
+    this.notes = '',
+    this.quote = false,
+  }) : payments = payments ?? [];
+
+  double get subtotal => lines.fold(0.0, (a, l) => a + l.total);
+  double get discountAmt => math.min(math.max(discount, 0.0), subtotal);
+  double get taxAmt => (subtotal - discountAmt) * taxPct / 100;
+  double get total => subtotal - discountAmt + taxAmt;
+  double get paidAmount => payments.fold(0.0, (a, p) => a + p.amount);
+  double get balance => math.max(0.0, total - paidAmount);
+  bool get paid => !quote && total > 0 && balance < 0.005;
+  bool get partial => !quote && !paid && paidAmount > 0.005;
+  bool overdueOn(DateTime today) => !quote && !paid && dayOf(due).isBefore(today);
+  String get code => quote ? 'Q-${number.toString().padLeft(4, '0')}' : '#${number.toString().padLeft(4, '0')}';
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -128,18 +162,43 @@ class Invoice {
         'paid': paid,
         'cur': currency,
         'lines': lines.map((l) => l.toJson()).toList(),
+        'pay': payments.map((p) => p.toJson()).toList(),
+        'disc': discount,
+        'tax': taxPct,
+        'notes': notes,
+        'quote': quote,
       };
 
-  factory Invoice.fromJson(Map<String, dynamic> j) => Invoice(
-        id: j['id'] as String,
-        number: j['number'] as int,
-        projectId: j['projectId'] as String,
-        spaceId: j['spaceId'] as String,
-        due: _dt(j['due']),
-        paid: j['paid'] as bool,
-        lines: (j['lines'] as List).map((e) => Line.fromJson(e as Map<String, dynamic>)).toList(),
-        currency: (j['cur'] ?? '') as String,
-      );
+  factory Invoice.fromJson(Map<String, dynamic> j) {
+    final inv = Invoice(
+      id: j['id'] as String,
+      number: j['number'] as int,
+      projectId: j['projectId'] as String,
+      spaceId: j['spaceId'] as String,
+      due: _dt(j['due']),
+      lines: (j['lines'] as List).map((e) => Line.fromJson(e as Map<String, dynamic>)).toList(),
+      currency: (j['cur'] ?? '') as String,
+      payments: ((j['pay'] ?? []) as List).map((e) => Payment.fromJson(e as Map<String, dynamic>)).toList(),
+      discount: ((j['disc'] ?? 0) as num).toDouble(),
+      taxPct: ((j['tax'] ?? 0) as num).toDouble(),
+      notes: (j['notes'] ?? '') as String,
+      quote: (j['quote'] ?? false) as bool,
+    );
+    // invoices saved before partial payments existed: "paid" meant fully paid
+    if ((j['paid'] ?? false) as bool && inv.payments.isEmpty && inv.total > 0) {
+      inv.payments.add(Payment(inv.total, inv.due));
+    }
+    return inv;
+  }
+}
+
+/// Label and colours of an invoice's status pill.
+({String label, Color bg, Color fg}) invStatus(Invoice inv, DateTime today) {
+  if (inv.quote) return (label: 'QUOTE', bg: C.cream, fg: C.navy);
+  if (inv.paid) return (label: 'PAID', bg: C.navy, fg: Colors.white);
+  if (inv.overdueOn(today)) return (label: 'OVERDUE', bg: C.red, fg: Colors.white);
+  if (inv.partial) return (label: 'PARTIAL', bg: C.limeBright, fg: C.navy);
+  return (label: 'UNPAID', bg: C.teal, fg: C.ink);
 }
 
 class Client {
@@ -279,7 +338,19 @@ class Profile {
   String email;
   String title;
   String avatar; // base64 image, empty when none
-  Profile(this.name, this.city, this.phone, {this.email = '', this.title = '', this.avatar = ''});
+  String logo; // base64 logo shown on invoices
+  String payInfo; // bank / payment details shown on invoices
+  String terms; // default notes of a new invoice
+  Profile(this.name, this.city, this.phone, {this.email = '', this.title = '', this.avatar = '', this.logo = '', this.payInfo = '', this.terms = ''});
+
+  Uint8List? get logoBytes {
+    if (logo.isEmpty) return null;
+    try {
+      return base64Decode(logo);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Uint8List? get photo {
     if (avatar.isEmpty) return null;
@@ -375,6 +446,7 @@ class AppState extends ChangeNotifier {
   bool notifEvening = true;
   int notifEveningMin = 20 * 60;
   bool notifTasks = true;
+  bool notifInvoices = true;
   bool notifAsked = false;
   // appearance (global): 'light', 'dark' or 'auto' (dark between darkFromMin and darkToMin)
   String themeMode = 'light';
@@ -441,7 +513,7 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _toJson() => {
-        'profile': {'n': profile.name, 'c': profile.city, 'p': profile.phone, 'e': profile.email, 't': profile.title, 'a': profile.avatar},
+        'profile': {'n': profile.name, 'c': profile.city, 'p': profile.phone, 'e': profile.email, 't': profile.title, 'a': profile.avatar, 'lg': profile.logo, 'pi': profile.payInfo, 'tm': profile.terms},
         'cur': currentSpace,
         'spaces': spaces.map((s) => s.toJson()).toList(),
         'projects': allProjects.map((p) => p.toJson()).toList(),
@@ -456,6 +528,7 @@ class AppState extends ChangeNotifier {
           'ne': notifEvening,
           'nem': notifEveningMin,
           'nt': notifTasks,
+          'ni': notifInvoices,
           'na': notifAsked,
           'thm': themeMode,
           'dfm': darkFromMin,
@@ -472,6 +545,9 @@ class AppState extends ChangeNotifier {
       email: (pr['e'] ?? '') as String,
       title: (pr['t'] ?? '') as String,
       avatar: (pr['a'] ?? '') as String,
+      logo: (pr['lg'] ?? '') as String,
+      payInfo: (pr['pi'] ?? '') as String,
+      terms: (pr['tm'] ?? '') as String,
     );
     currentSpace = (j['cur'] ?? '') as String;
     spaces
@@ -495,6 +571,7 @@ class AppState extends ChangeNotifier {
     notifEvening = (st['ne'] ?? true) as bool;
     notifEveningMin = (st['nem'] ?? 1200) as int;
     notifTasks = (st['nt'] ?? true) as bool;
+    notifInvoices = (st['ni'] ?? true) as bool;
     notifAsked = (st['na'] ?? false) as bool;
     themeMode = (st['thm'] ?? 'light') as String;
     darkFromMin = (st['dfm'] ?? 1140) as int;
@@ -587,11 +664,14 @@ class AppState extends ChangeNotifier {
   // ---------- queries (always scoped to the current space) ----------
   List<Project> get projects => allProjects.where((p) => p.spaceId == currentSpace && !p.trashed).toList();
   List<Project> get trash => allProjects.where((p) => p.spaceId == currentSpace && p.trashed).toList();
-  List<Invoice> get invoices => allInvoices.where((i) {
+  List<Invoice> get _spaceDocs => allInvoices.where((i) {
         if (i.spaceId != currentSpace) return false;
         final p = project(i.projectId);
         return p == null || !p.trashed;
       }).toList();
+  /// real invoices of this space (quotes are kept apart)
+  List<Invoice> get invoices => _spaceDocs.where((i) => !i.quote).toList();
+  List<Invoice> get quotes => _spaceDocs.where((i) => i.quote).toList()..sort((a, b) => a.due.compareTo(b.due));
 
   Project? project(String id) {
     for (final p in allProjects) {
@@ -611,7 +691,7 @@ class AppState extends ChangeNotifier {
   List<Invoice> invoicesOf(String pid) => allInvoices.where((i) => i.projectId == pid).toList();
   List<Invoice> get unpaid => invoices.where((i) => !i.paid).toList();
   List<Invoice> get paid => invoices.where((i) => i.paid).toList();
-  int pendingOf(String pid) => allInvoices.where((i) => i.projectId == pid && !i.paid).length;
+  int pendingOf(String pid) => allInvoices.where((i) => i.projectId == pid && !i.quote && !i.paid).length;
 
   /// every task in this space, finished or not
   List<TaskRef> get allTasks {
@@ -634,18 +714,19 @@ class AppState extends ChangeNotifier {
   List<Invoice> get overdue =>
       unpaid.where((i) => !dayOf(i.due).isAfter(today)).toList()..sort((a, b) => a.due.compareTo(b.due));
 
-  double get overdueTotal => overdue.fold(0.0, (a, i) => a + i.total);
+  double get overdueTotal => overdue.fold(0.0, (a, i) => a + i.balance);
   /// Estimated total of unpaid invoices, converted into the space currency.
-  double get unpaidTotal => unpaid.fold(0.0, (a, i) => a + (Rates.convert(i.total, i.cur, kCurrency) ?? 0));
+  double get unpaidTotal => unpaid.fold(0.0, (a, i) => a + (Rates.convert(i.balance, i.cur, kCurrency) ?? 0));
   bool get unpaidEstimated => unpaid.any((i) => i.cur != kCurrency);
   /// Invoices that could not be converted yet (no rates downloaded so far).
-  int get unpaidOther => unpaid.where((i) => Rates.convert(i.total, i.cur, kCurrency) == null).length;
+  int get unpaidOther => unpaid.where((i) => Rates.convert(i.balance, i.cur, kCurrency) == null).length;
 
   Future<void> refreshRates({bool force = false}) async {
     if (await Rates.refresh(force: force)) notifyListeners();
   }
 
-  int get nextInvoiceNo => allInvoices.where((i) => i.spaceId == currentSpace).fold<int>(0, (a, i) => math.max(a, i.number)) + 1;
+  int get nextInvoiceNo => allInvoices.where((i) => i.spaceId == currentSpace && !i.quote).fold<int>(0, (a, i) => math.max(a, i.number)) + 1;
+  int get nextQuoteNo => allInvoices.where((i) => i.spaceId == currentSpace && i.quote).fold<int>(0, (a, i) => math.max(a, i.number)) + 1;
 
   // ---------- clients ----------
   List<Client> get clients => Client.all;
@@ -756,6 +837,7 @@ class AppState extends ChangeNotifier {
       due: t0.add(Duration(days: dueDays)),
       currency: cur,
       lines: lines,
+      notes: profile.terms,
     );
     allInvoices.add(inv);
     notifyListeners();
@@ -779,8 +861,44 @@ class AppState extends ChangeNotifier {
   void toggleTask(Project p, Task t) {
     t.done = !t.done;
     t.doneAt = t.done ? DateTime.now() : null;
+    if (t.done && t.repeat.isNotEmpty && !t.spawned) {
+      t.spawned = true;
+      final i = p.tasks.indexOf(t);
+      p.tasks.insert(
+        i + 1,
+        Task(
+          id: _id(),
+          name: t.name,
+          due: nextRepeat(t.due, t.repeat),
+          prio: t.prio,
+          desc: t.desc,
+          price: t.price,
+          currency: t.currency,
+          extra: t.extra,
+          timeMin: t.timeMin,
+          repeat: t.repeat,
+        ),
+      );
+    }
     _syncStatus(p);
     notifyListeners();
+  }
+
+  /// The due date of the next copy of a repeating task (never earlier than tomorrow).
+  static DateTime nextRepeat(DateTime d, String rule) {
+    var n = dayOf(d);
+    final floor = dayOf(DateTime.now()).add(const Duration(days: 1));
+    do {
+      if (rule == 'daily') {
+        n = DateTime(n.year, n.month, n.day + 1);
+      } else if (rule == 'weekly') {
+        n = DateTime(n.year, n.month, n.day + 7);
+      } else {
+        final tm = DateTime(n.year, n.month + 1, 1);
+        n = DateTime(tm.year, tm.month, math.min(d.day, DateUtils.getDaysInMonth(tm.year, tm.month)));
+      }
+    } while (n.isBefore(floor));
+    return n;
   }
 
   void _syncStatus(Project p) {
@@ -819,6 +937,7 @@ class AppState extends ChangeNotifier {
       due: today.add(Duration(days: dueDays)),
       currency: cur,
       lines: ready.map((t) => Line(t.name.toUpperCase(), 1, t.price, taskId: t.id)).toList(),
+      notes: profile.terms,
     );
     allInvoices.add(inv);
     notifyListeners();
@@ -829,7 +948,8 @@ class AppState extends ChangeNotifier {
   List<Task> invoiceable(Invoice inv) {
     final p = project(inv.projectId);
     if (p == null) return [];
-    final l = p.tasks.where((t) => !t.invoiced && (!p.retOn || t.extra)).toList();
+    final onIt = inv.lines.map((l) => l.taskId).whereType<String>().toSet();
+    final l = p.tasks.where((t) => !t.invoiced && !onIt.contains(t.id) && (!p.retOn || t.extra)).toList();
     l.sort((a, b) => (a.done == b.done) ? 0 : (a.done ? -1 : 1));
     return l;
   }
@@ -842,9 +962,9 @@ class AppState extends ChangeNotifier {
   }
 
   void addTaskToInvoice(Invoice inv, Task t) {
-    if (t.invoiced) return;
+    if (t.invoiced && !inv.quote) return;
     if (inv.lines.isEmpty) inv.currency = t.currency;
-    t.invoiced = true;
+    if (!inv.quote) t.invoiced = true;
     inv.lines.add(Line(t.name.toUpperCase(), 1, priceIn(t, inv), taskId: t.id));
     notifyListeners();
   }
@@ -857,7 +977,7 @@ class AppState extends ChangeNotifier {
   void removeInvoiceLine(Invoice inv, Line l) {
     final id = l.taskId;
     final p = project(inv.projectId);
-    if (id != null && p != null) {
+    if (id != null && p != null && !inv.quote) {
       final t = p.task(id);
       if (t != null) t.invoiced = false;
     }
@@ -867,7 +987,7 @@ class AppState extends ChangeNotifier {
 
   void deleteInvoice(Invoice inv) {
     final p = project(inv.projectId);
-    if (p != null) {
+    if (p != null && !inv.quote) {
       for (final l in inv.lines) {
         final id = l.taskId;
         if (id == null) continue;
@@ -879,8 +999,66 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Marks the invoice fully paid (adds a payment for what is left) or clears every payment.
   void setPaid(Invoice i, bool v) {
-    i.paid = v;
+    if (v) {
+      if (i.balance > 0.004) i.payments.add(Payment(i.balance, DateTime.now()));
+    } else {
+      i.payments.clear();
+    }
+    notifyListeners();
+  }
+
+  void addPayment(Invoice i, double amount, DateTime at) {
+    if (amount <= 0) return;
+    i.payments.add(Payment(amount, at));
+    i.payments.sort((a, b) => a.at.compareTo(b.at));
+    notifyListeners();
+  }
+
+  void removePayment(Invoice i, Payment p) {
+    i.payments.remove(p);
+    notifyListeners();
+  }
+
+  /// A price offer built from the project's priced tasks. Nothing is marked as invoiced.
+  Invoice newQuote(Project p) {
+    final tasks = p.tasks.where((t) => !t.invoiced && t.price > 0 && (!p.retOn || t.extra)).toList();
+    final cur = tasks.isEmpty || tasks.any((t) => t.cur == kCurrency) ? kCurrency : tasks.first.cur;
+    final lines = <Line>[
+      if (p.retOn && p.retAmount > 0) Line(kLang == 'ar' ? 'اتفاق شهري' : 'MONTHLY RETAINER', 1, p.retAmount),
+      for (final t in tasks.where((t) => t.cur == cur)) Line(t.name.toUpperCase(), 1, t.price, taskId: t.id),
+    ];
+    if (lines.isEmpty) lines.add(Line('', 1, 0));
+    final q = Invoice(
+      id: _id(),
+      number: nextQuoteNo,
+      projectId: p.id,
+      spaceId: p.spaceId,
+      due: today.add(const Duration(days: 14)),
+      currency: p.retOn && p.retAmount > 0 && tasks.isEmpty ? p.retCurrency : cur,
+      lines: lines,
+      notes: profile.terms,
+      quote: true,
+    );
+    allInvoices.add(q);
+    notifyListeners();
+    return q;
+  }
+
+  /// The client accepted the quote: it becomes a real invoice with the next invoice number.
+  void convertQuote(Invoice q) {
+    final p = project(q.projectId);
+    q.number = nextInvoiceNo;
+    q.quote = false;
+    q.due = today.add(Duration(days: dueDays));
+    if (p != null) {
+      for (final l in q.lines) {
+        final id = l.taskId;
+        final t = id == null ? null : p.task(id);
+        if (t != null) t.invoiced = true;
+      }
+    }
     notifyListeners();
   }
 
@@ -947,13 +1125,14 @@ class AppState extends ChangeNotifier {
     await Notifier.requestPermission();
   }
 
-  void setNotif({bool? morning, int? morningMin, bool? evening, int? eveningMin, bool? tasks}) {
+  void setNotif({bool? morning, int? morningMin, bool? evening, int? eveningMin, bool? tasks, bool? invoices}) {
     if (morning != null) notifMorning = morning;
     if (morningMin != null) notifMorningMin = morningMin;
     if (evening != null) notifEvening = evening;
     if (eveningMin != null) notifEveningMin = eveningMin;
     if (tasks != null) notifTasks = tasks;
-    if (morning == true || evening == true || tasks == true) Notifier.requestPermission();
+    if (invoices != null) notifInvoices = invoices;
+    if (morning == true || evening == true || tasks == true || invoices == true) Notifier.requestPermission();
     notifyListeners();
   }
 

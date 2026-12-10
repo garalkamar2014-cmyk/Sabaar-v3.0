@@ -1,5 +1,6 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'dart:ui' show Canvas, Color, Offset, Paint, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
+import 'dart:ui' show Canvas, Color, FilterQuality, Offset, Paint, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
 import 'package:flutter/painting.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -51,7 +52,43 @@ class PdfService {
       return painter;
     }
 
+    // multi-line text (payment details, notes)
+    TextPainter para(String t, double size, {Color c = _ink}) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: t,
+          style: TextStyle(
+            fontFamily: family,
+            fontSize: size,
+            fontWeight: FontWeight.w300,
+            color: c,
+            height: ar ? 1.4 : 1.3,
+            leadingDistribution: ar ? TextLeadingDistribution.even : null,
+          ),
+        ),
+        textDirection: dir,
+      );
+      painter.layout(maxWidth: _w - _m * 2);
+      return painter;
+    }
+
     final cw = _w - _m * 2; // content width
+
+    // logo (optional)
+    ui.Image? logo;
+    final lb = me.logoBytes;
+    if (lb != null) {
+      try {
+        final codec = await ui.instantiateImageCodec(lb, targetWidth: 400);
+        logo = (await codec.getNextFrame()).image;
+      } catch (_) {}
+    }
+    double logoW = 0, logoH = 0;
+    if (logo != null) {
+      final r = math.min(90 / logo.width, 46 / logo.height);
+      logoW = logo.width * r;
+      logoH = logo.height * r;
+    }
     // ---- table geometry (left-to-right order, mirrored later) ----
     const gap = 4.0;
     const wNo = 26.0, wCount = 36.0, wUnit = 48.0, wTotal = 56.0;
@@ -67,7 +104,7 @@ class PdfService {
 
     // ---- measure the header block so we know the page height ----
     double y = _m;
-    final name = tp(p.name.toUpperCase(), 24, w: FontWeight.w700, c: _navy, maxW: cw);
+    final name = tp(p.name.toUpperCase(), 24, w: FontWeight.w700, c: _navy, maxW: cw - (logoW > 0 ? logoW + 12 : 0));
     final clientLines = <TextPainter>[
       tp(p.client.isEmpty ? tr('CLIENT NAME') : p.client.toUpperCase(), 9.5, maxW: cw),
       tp(p.city.isEmpty ? tr('City, Country') : p.city, 9.5, w: FontWeight.w300, maxW: cw),
@@ -99,10 +136,35 @@ class PdfService {
     final yTable = y;
     final tableBottom = yTable + colH;
 
+    // ---- totals, payment details and notes under the table ----
+    String amt(double v) => '${money(v)} ${inv.cur}';
+    final rows = <(String, String, bool)>[];
+    if (inv.discountAmt > 0 || inv.taxPct > 0) {
+      rows.add((tr('SUBTOTAL'), amt(inv.subtotal), false));
+      if (inv.discountAmt > 0) rows.add((tr('DISCOUNT'), '- ${amt(inv.discountAmt)}', false));
+      if (inv.taxPct > 0) rows.add(('${tr('TAX')} ${_n(inv.taxPct)}%', amt(inv.taxAmt), false));
+      rows.add((tr('TOTAL'), amt(inv.total), true));
+    }
+    if (!inv.quote && inv.paidAmount > 0.005) {
+      rows.add((tr('PAID'), amt(inv.paidAmount), false));
+      rows.add((tr('BALANCE DUE'), amt(inv.balance), true));
+    }
+    final rowPs = [for (final r in rows) tp('${r.$1}:  ${r.$2}', 9.5, w: r.$3 ? FontWeight.w700 : FontWeight.w400)];
+    final payP = me.payInfo.trim().isEmpty ? null : para(me.payInfo.trim(), 9);
+    final notesP = inv.notes.trim().isEmpty ? null : para(inv.notes.trim(), 9);
+    double extraH = 0;
+    for (final q in rowPs) {
+      extraH += q.height + 3;
+    }
+    if (rowPs.isNotEmpty) extraH += 6;
+    if (payP != null) extraH += 14 + payP.height + 10;
+    if (notesP != null) extraH += 14 + notesP.height + 10;
+    if (extraH > 0) extraH += 14;
+
     const footCardH = 14 + 15 + 8 + 22 + 14.0;
     const footLabelH = 18.0;
     final footBlock = footLabelH + 6 + footCardH;
-    final pageH = (tableBottom + 16 + footBlock + _m) > 520 ? (tableBottom + 16 + footBlock + _m) : 520.0;
+    final pageH = (tableBottom + 16 + extraH + footBlock + _m) > 520 ? (tableBottom + 16 + extraH + footBlock + _m) : 520.0;
 
     // ---- draw ----
     final rec = ui.PictureRecorder();
@@ -128,6 +190,15 @@ class PdfService {
 
     void roundBox(double x, double yy, double w, double h, double r, Color c) {
       canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, yy, w, h), Radius.circular(r)), Paint()..color = c..isAntiAlias = true);
+    }
+
+    if (logo != null) {
+      canvas.drawImageRect(
+        logo,
+        Rect.fromLTWH(0, 0, logo.width.toDouble(), logo.height.toDouble()),
+        Rect.fromLTWH(ar ? _m : _w - _m - logoW, _m, logoW, logoH),
+        Paint()..filterQuality = FilterQuality.high,
+      );
     }
 
     // titles + addresses
@@ -187,14 +258,32 @@ class PdfService {
     column(xUnit, wUnit, [for (final l in inv.lines) _n(l.rate)]);
     column(xTotal, wTotal, [for (final l in inv.lines) money(l.total)]);
 
+    // totals, payment details, notes
+    double ey = tableBottom + 14;
+    for (final q in rowPs) {
+      endText(q, _m, cw, ey);
+      ey += q.height + 3;
+    }
+    if (rowPs.isNotEmpty) ey += 6;
+    void section(String h, TextPainter body) {
+      final hp = tp(tr(h), 8.5, w: FontWeight.w700, c: _navy, maxW: cw);
+      startText(hp, _m, cw, ey);
+      ey += 14;
+      startText(body, _m, cw, ey);
+      ey += body.height + 10;
+    }
+
+    if (payP != null) section('PAYMENT DETAILS', payP);
+    if (notesP != null) section('NOTES', notesP);
+
     // footer
     final cardY = pageH - _m - footCardH;
     final labelY = cardY - 6 - footLabelH;
-    final lbl = tp(tr('INVOICE'), 13, w: FontWeight.w300);
+    final lbl = tp(tr(inv.quote ? 'QUOTE' : 'INVOICE'), 13, w: FontWeight.w300);
     startText(lbl, _m, cw, labelY);
     roundBox(_m, cardY, cw, footCardH, 14, _cell);
 
-    final numLabel = tp(tr('INVOICE NUMBER:') + ' ', 9.5, w: FontWeight.w700);
+    final numLabel = tp(tr(inv.quote ? 'QUOTE NUMBER:' : 'INVOICE NUMBER:') + ' ', 9.5, w: FontWeight.w700);
     final numValue = tp(inv.code, 9.5);
     final numW = numLabel.width + numValue.width;
     final numY = cardY + 14;
@@ -218,7 +307,7 @@ class PdfService {
       paintAt(t, x + 14, pillY + (pillH - t.height) / 2);
     }
 
-    final status = tp(tr(inv.paid ? 'PAID' : 'UNPAID'), 8.5, w: FontWeight.w700, c: const Color(0xFFFFFFFF));
+    final status = tp(tr(inv.quote ? 'QUOTE' : (inv.paid ? 'PAID' : (inv.partial ? 'PARTIAL' : 'UNPAID'))), 8.5, w: FontWeight.w700, c: const Color(0xFFFFFFFF));
     final due = tp(dPill(inv.due), 8.5, w: FontWeight.w700, c: _navy);
     final total = tp(tr('TOTAL: ${money(inv.total)} ${inv.cur}'), 8.5, w: FontWeight.w700, c: const Color(0xFFFFFFFF));
     final inner = cw - 28;
@@ -243,7 +332,7 @@ class PdfService {
       ),
     );
 
-    await Printing.sharePdf(bytes: await doc.save(), filename: 'invoice-${inv.code.substring(1)}.pdf');
+    await Printing.sharePdf(bytes: await doc.save(), filename: '${inv.quote ? 'quote' : 'invoice'}-${inv.code.replaceAll('#', '')}.pdf');
   }
 
   static String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();

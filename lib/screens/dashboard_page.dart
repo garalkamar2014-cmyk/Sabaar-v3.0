@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:provider/provider.dart';
 import '../cards.dart';
 import '../menu.dart';
+import 'search_page.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -133,7 +134,7 @@ class DashboardPage extends StatelessWidget {
           decoration: BoxDecoration(color: C.limeBright, borderRadius: BorderRadius.circular(14)),
           child: Text(s.today.day.toString().padLeft(2, '0'), style: inter(20, w: FontWeight.w800)),
         ),
-        actions: const [MeBtn()],
+        actions: const [SearchBtn(), MeBtn()],
       ),
       const SizedBox(height: 18),
       Padding(

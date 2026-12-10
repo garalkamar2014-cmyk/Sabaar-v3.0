@@ -179,6 +179,11 @@ class SettingsPage extends StatelessWidget {
           trailing: MiniSwitch(value: s.notifTasks, onChanged: (v) => s.setNotif(tasks: v)),
         ),
         SettingRow(
+          title: 'Overdue invoices',
+          sub: 'Notify the morning after an invoice passes its due date',
+          trailing: MiniSwitch(value: s.notifInvoices, onChanged: (v) => s.setNotif(invoices: v)),
+        ),
+        SettingRow(
           title: 'Test notification',
           sub: 'Sends one now and one in a minute',
           trailing: Icon(Icons.notifications_active_rounded, size: 18, color: C.navy),

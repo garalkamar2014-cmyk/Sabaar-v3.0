@@ -334,7 +334,7 @@ class ProjectScreen extends StatelessWidget {
                                 ])),
                                 const SizedBox(height: 8),
                                 Row(children: [
-                                  Pill(inv.paid ? 'PAID' : 'UNPAID', bg: inv.paid ? C.navy : C.lime, fg: inv.paid ? Colors.white : C.ink, size: 10, hPad: 24),
+                                  Pill(invStatus(inv, s.today).label, bg: invStatus(inv, s.today).bg, fg: invStatus(inv, s.today).fg, size: 10, hPad: 24),
                                   const SizedBox(width: 14),
                                   Pill(dPill(inv.due), bg: C.lime, fg: C.ink, size: 10),
                                 ]),
@@ -403,6 +403,17 @@ class ProjectScreen extends StatelessWidget {
                         },
                       ),
                     ],
+                  ),
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    final q = s.newQuote(p);
+                    showInvoicePopup(context, q.id, edit: true);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(26, 16, 20, 0),
+                    child: Text('+ NEW QUOTE', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
                   ),
                 ),
               ],

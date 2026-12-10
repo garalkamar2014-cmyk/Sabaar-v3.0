@@ -4,7 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'models.dart';
-import 'theme.dart' show kLang, fmtTime;
+import 'theme.dart' show kLang, fmtTime, money;
 
 /// Local (on-device) reminders: no server needed.
 /// Everything is re-scheduled whenever the data changes, so the texts stay current.
@@ -116,12 +116,16 @@ class Notifier {
   /// something that affects them changed - so taps and scrolling are never slowed down.
   static void sync(AppState s) {
     if (!_ready) return;
-    final sig = StringBuffer('${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}|');
+    final sig = StringBuffer('${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}${s.notifInvoices}|');
     for (final p in s.allProjects) {
       if (p.trashed) continue;
       for (final t in p.tasks) {
         sig.write('${t.id},${t.name},${p.name},${t.done},${t.due.millisecondsSinceEpoch},${t.timeMin},${t.doneAt?.day};');
       }
+    }
+    for (final i in s.allInvoices) {
+      if (i.quote) continue;
+      sig.write('${i.id},${i.due.millisecondsSinceEpoch},${i.paid},${i.balance.round()};');
     }
     final now = sig.toString();
     if (now == _lastSig) return;
@@ -170,6 +174,25 @@ class Notifier {
         final d = e.t.due;
         await _at(_taskId(e.t.id), _z(d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_reminders',
             ar ? 'تذكير المهام' : 'Task reminders');
+        n++;
+      }
+    }
+
+    // invoices: one reminder the morning after the due date
+    if (s.notifInvoices) {
+      final m = s.notifMorningMin;
+      var n = 0;
+      for (final inv in s.allInvoices) {
+        if (inv.quote || inv.paid || n >= 60) continue;
+        final p = s.project(inv.projectId);
+        if (p == null || p.trashed) continue;
+        final d = DateTime(inv.due.year, inv.due.month, inv.due.day + 1);
+        final at = DateTime(d.year, d.month, d.day, m ~/ 60, m % 60);
+        if (!at.isAfter(now)) continue;
+        final left = '${money(inv.balance)} ${inv.cur}';
+        await _at(3000 + (inv.id.hashCode & 0x7FFFF) % 90000, _z(d.year, d.month, d.day, m ~/ 60, m % 60),
+            ar ? 'فاتورة متأخرة ${inv.code}' : 'Invoice ${inv.code} is overdue',
+            '${p.name}  ·  ${ar ? 'المتبقي' : 'Balance'}: $left', 'daily_summary', ar ? 'الملخص اليومي' : 'Daily summary');
         n++;
       }
     }

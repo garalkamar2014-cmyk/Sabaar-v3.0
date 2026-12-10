@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../cards.dart';
 import '../dialogs.dart';
 import '../menu.dart';
+import 'search_page.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -39,6 +40,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 }
               },
             ),
+            const SearchBtn(),
             const MeBtn(),
           ],
         ),

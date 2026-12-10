@@ -112,10 +112,14 @@ class InvoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final due = !inv.paid && !dayOf(inv.due).isAfter(today);
-    final left = due
-        ? Pill('DUE TODAY', bg: C.navy, fg: const Color(0xFFB8D63A))
-        : Pill(dPill(inv.due), bg: C.limeSoft, fg: C.navy);
+    final st = invStatus(inv, today);
+    final late = inv.overdueOn(today);
+    final due = !inv.paid && !inv.quote && !late && !dayOf(inv.due).isAfter(today);
+    final left = late
+        ? Pill('OVERDUE', bg: C.red, fg: Colors.white)
+        : due
+            ? Pill('DUE TODAY', bg: C.navy, fg: const Color(0xFFB8D63A))
+            : Pill(dPill(inv.due), bg: C.limeSoft, fg: C.navy);
     final name = project?.name ?? '';
     final client = project?.client ?? '';
 
@@ -149,11 +153,11 @@ class InvoiceCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: left)),
-                Pill('${money(inv.total)} ${inv.cur}', bg: C.lime, fg: C.ink),
+                Pill('${money(inv.partial ? inv.balance : inv.total)} ${inv.cur}', bg: C.lime, fg: C.ink),
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: inv.paid ? Pill('PAID', bg: C.navy, fg: Colors.white) : Pill('UNPAID', bg: C.teal, fg: C.ink),
+                    child: Pill(st.label, bg: st.bg, fg: st.fg),
                   ),
                 ),
               ],
@@ -220,7 +224,7 @@ class InvChip extends StatelessWidget {
     final sub = inv.paid
         ? Text('PAID', style: inter(9, color: C.muted))
         : days > 0
-            ? Text.rich(TextSpan(style: inter(9, color: C.muted), children: [
+            ? Text.rich(TextSpan(style: inter(9, color: C.red, w: FontWeight.w700), children: [
                 const TextSpan(text: 'OVERDUE '),
                 TextSpan(text: '$days', style: const TextStyle(fontWeight: FontWeight.w800)),
                 TextSpan(text: days == 1 ? ' DAY' : ' DAYS'),
@@ -251,7 +255,7 @@ class InvChip extends StatelessWidget {
                     decoration: BoxDecoration(color: Color.alphaBlend(C.lime.withOpacity(0.55), Colors.white), borderRadius: BorderRadius.circular(11)),
                     child: FittedBox(
                       child: Text.rich(TextSpan(children: [
-                        TextSpan(text: money(inv.total), style: inter(18, w: FontWeight.w500, color: C.ink)),
+                        TextSpan(text: money(inv.partial ? inv.balance : inv.total), style: inter(18, w: FontWeight.w500, color: C.ink)),
                         TextSpan(text: ' ${inv.cur}', style: inter(9, color: C.ink)),
                       ])),
                     ),

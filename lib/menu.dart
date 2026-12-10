@@ -6,6 +6,7 @@ import 'models.dart';
 import 'screens/backup_page.dart';
 import 'screens/clients_page.dart';
 import 'screens/profile_page.dart';
+import 'screens/reports_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/spaces_screen.dart';
 import 'screens/trash_page.dart';
@@ -37,6 +38,7 @@ Future<void> showAvatarMenu(BuildContext context) {
     _Item('SWITCH SPACES', Icons.public_rounded, () => const SpacesScreen()),
     _Item('PROFILE', Icons.person_rounded, () => const ProfilePage()),
     _Item('CLIENTS', Icons.groups_rounded, () => const ClientsPage()),
+    _Item('REPORTS', Icons.bar_chart_rounded, () => const ReportsPage()),
     _Item('SETTINGS', Icons.settings_rounded, () => const SettingsPage()),
     _Item('TRASH', Icons.delete_rounded, () => const TrashPage()),
     _Item('BACKUP', Icons.cloud_upload_rounded, () => const BackupPage()),

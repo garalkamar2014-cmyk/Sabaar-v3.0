@@ -676,7 +676,23 @@ class _TaskPanelState extends State<_TaskPanel> {
               child: Pill(t.timeMin == null ? 'NO REMINDER' : fmtTime(t.timeMin!), bg: t.timeMin == null ? C.popupCell : C.limeBright, fg: C.navy, size: 10),
             ),
           ),
-          const Expanded(child: SizedBox()),
+          _col(
+            'Repeat',
+            GestureDetector(
+              onTap: () {
+                const order = ['', 'daily', 'weekly', 'monthly'];
+                t.repeat = order[(order.indexOf(t.repeat) + 1) % order.length];
+                t.spawned = false;
+                s.touch();
+              },
+              child: Pill(
+                t.repeat == 'daily' ? 'DAILY' : (t.repeat == 'weekly' ? 'WEEKLY' : (t.repeat == 'monthly' ? 'MONTHLY' : 'NO REPEAT')),
+                bg: t.repeat.isEmpty ? C.popupCell : C.limeBright,
+                fg: C.navy,
+                size: 10,
+              ),
+            ),
+          ),
         ]),
         const SizedBox(height: 16),
         _label('Description'),
@@ -901,6 +917,16 @@ class _InvoicePanelState extends State<_InvoicePanel> {
     loaded = true;
   }
 
+  static String _numStr(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  Widget _sumRow(String label, String value, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(children: [
+          Expanded(child: Text(label, style: inter(11, w: bold ? FontWeight.w700 : FontWeight.w300, color: C.popupInk))),
+          Text(value, style: inter(11, w: bold ? FontWeight.w700 : FontWeight.w500, color: C.popupInk)),
+        ]),
+      );
+
   Widget _cellText(String t, {bool left = false, bool light = true}) => Align(
         alignment: left ? AlignmentDirectional.centerStart : Alignment.center,
         child: Padding(
@@ -1076,9 +1102,55 @@ class _InvoicePanelState extends State<_InvoicePanel> {
               ),
             ),
           ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            GestureDetector(
+              onTap: () async {
+                final r = await promptText(context,
+                    title: 'DISCOUNT', initial: inv.discount == 0 ? '' : _numStr(inv.discount), hint: 'Amount in ${inv.cur}', keyboard: TextInputType.number);
+                if (r != null) {
+                  inv.discount = double.tryParse(r.replaceAll(',', '')) ?? 0;
+                  s.touch();
+                }
+              },
+              child: Pill('DISCOUNT: ${inv.discount == 0 ? '—' : money(inv.discount)}', bg: C.popupCell, fg: C.popupInk, size: 10, hPad: 14),
+            ),
+            GestureDetector(
+              onTap: () async {
+                final r = await promptText(context,
+                    title: 'TAX / VAT %', initial: inv.taxPct == 0 ? '' : _numStr(inv.taxPct), hint: 'e.g. 14', keyboard: TextInputType.number);
+                if (r != null) {
+                  inv.taxPct = double.tryParse(r.replaceAll(',', '')) ?? 0;
+                  s.touch();
+                }
+              },
+              child: Pill('TAX: ${inv.taxPct == 0 ? '—' : '${_numStr(inv.taxPct)}%'}', bg: C.popupCell, fg: C.popupInk, size: 10, hPad: 14),
+            ),
+            GestureDetector(
+              onTap: () async {
+                final r = await promptText(context, title: 'NOTES', initial: inv.notes, hint: 'Notes or terms shown on the invoice', maxLines: 5);
+                if (r != null) {
+                  inv.notes = r.trim();
+                  s.touch();
+                }
+              },
+              child: Pill(inv.notes.isEmpty ? 'NOTES: —' : 'NOTES ✓', bg: C.popupCell, fg: C.popupInk, size: 10, hPad: 14),
+            ),
+          ]),
+        ],
+        if (inv.discount > 0 || inv.taxPct > 0) ...[
+          const SizedBox(height: 12),
+          _sumRow('SUBTOTAL', '${money(inv.subtotal)} ${inv.cur}'),
+          if (inv.discountAmt > 0) _sumRow('DISCOUNT', '- ${money(inv.discountAmt)} ${inv.cur}'),
+          if (inv.taxPct > 0) _sumRow('TAX ${_numStr(inv.taxPct)}%', '${money(inv.taxAmt)} ${inv.cur}'),
+          _sumRow('TOTAL', '${money(inv.total)} ${inv.cur}', bold: true),
+        ],
+        if (!editing && inv.notes.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(inv.notes, style: inter(10.5, w: FontWeight.w300, color: C.popupInk)),
         ],
         const SizedBox(height: 22),
-        Text('INVOICE', style: inter(16, w: FontWeight.w300, color: C.popupInk)),
+        Text(inv.quote ? 'QUOTE' : 'INVOICE', style: inter(16, w: FontWeight.w300, color: C.popupInk)),
         const SizedBox(height: 8),
         Container(
           width: double.infinity,
@@ -1086,12 +1158,12 @@ class _InvoicePanelState extends State<_InvoicePanel> {
           decoration: BoxDecoration(color: C.popupCell, borderRadius: BorderRadius.circular(18)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text.rich(TextSpan(style: inter(11, color: C.popupInk), children: [
-              const TextSpan(text: 'INVOICE NUMBER: ', style: TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(text: inv.quote ? 'QUOTE NUMBER: ' : 'INVOICE NUMBER: ', style: const TextStyle(fontWeight: FontWeight.w700)),
               TextSpan(text: inv.code),
             ])),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Pill(inv.paid ? 'PAID' : 'UNPAID', bg: inv.paid ? C.navy : C.teal, fg: inv.paid ? Colors.white : C.navy, size: 10, hPad: 16),
+              Pill(invStatus(inv, s.today).label, bg: invStatus(inv, s.today).bg, fg: invStatus(inv, s.today).fg, size: 10, hPad: 16),
               GestureDetector(
                 onTap: () async {
                   final d = await pickDate(context, inv.due);
@@ -1103,13 +1175,38 @@ class _InvoicePanelState extends State<_InvoicePanel> {
                 child: Pill(dPill(inv.due), bg: C.lime, fg: C.navy, size: 10, hPad: 16),
               ),
               Pill('TOTAL: ${money(inv.total)} ${inv.cur}', bg: C.navy, fg: Colors.white, size: 10, hPad: 16),
+              if (inv.paidAmount > 0 && !inv.quote) Pill('PAID: ${money(inv.paidAmount)} ${inv.cur}', bg: C.limeBright, fg: C.navy, size: 10, hPad: 16),
+              if (inv.partial) Pill('BALANCE: ${money(inv.balance)} ${inv.cur}', bg: C.red, fg: Colors.white, size: 10, hPad: 16),
             ]),
+            if (!inv.quote && inv.payments.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('PAYMENTS', style: inter(10, w: FontWeight.w700, color: C.popupInk)),
+              const SizedBox(height: 4),
+              for (final pay in inv.payments)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(children: [
+                    Expanded(child: Text(dPill(pay.at), style: inter(11, w: FontWeight.w300, color: C.popupInk))),
+                    Text('${money(pay.amount)} ${inv.cur}', style: inter(11, w: FontWeight.w600, color: C.popupInk)),
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () async {
+                        final ok = await confirmPopup(context, 'Remove this payment?', 'REMOVE',
+                            warn: 'The payment of ${money(pay.amount)} ${inv.cur} will be removed from the invoice.');
+                        if (ok) s.removePayment(inv, pay);
+                      },
+                      child: Icon(Icons.close_rounded, size: 16, color: C.red),
+                    ),
+                  ]),
+                ),
+            ],
           ]),
         ),
         const SizedBox(height: 12),
         Row(children: [
           ActionTile(
-            label: 'SEND\nINVOICE',
+            label: inv.quote ? 'SEND\nQUOTE' : 'SEND\nINVOICE',
             icon: Icons.send_rounded,
             bg: C.popupCell,
             onTap: () => _sendByEmail(context, s, inv, p),
@@ -1122,17 +1219,43 @@ class _InvoicePanelState extends State<_InvoicePanel> {
             onTap: () => PdfService.share(inv, p, s.profile),
           ),
           const SizedBox(width: 8),
-          ActionTile(
-            label: inv.paid ? 'MARK AS\nUNPAID' : 'MARK AS\nPAID',
-            icon: Icons.account_balance_wallet_rounded,
-            bg: C.popupCell,
-            onTap: () => s.setPaid(inv, !inv.paid),
-          ),
+          if (inv.quote)
+            ActionTile(
+              label: 'MAKE AN\nINVOICE',
+              icon: Icons.receipt_long_rounded,
+              bg: C.limeBright,
+              onTap: () async {
+                final ok = await confirmPopup(context, 'Turn this quote into an invoice?', 'CREATE INVOICE',
+                    warn: 'It gets the next invoice number and a new due date. Its tasks are marked as invoiced.');
+                if (ok && context.mounted) {
+                  s.convertQuote(inv);
+                  setState(() {});
+                }
+              },
+            )
+          else
+            ActionTile(
+              label: 'RECORD\nPAYMENT',
+              icon: Icons.add_card_rounded,
+              bg: C.popupCell,
+              onTap: () => _recordPayment(context, s, inv),
+            ),
         ]),
+        if (!inv.quote) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            ActionTile(
+              label: inv.paid ? 'MARK AS\nUNPAID' : 'MARK AS\nPAID',
+              icon: Icons.account_balance_wallet_rounded,
+              bg: C.popupCell,
+              onTap: () => s.setPaid(inv, !inv.paid),
+            ),
+          ]),
+        ],
         const SizedBox(height: 8),
         Row(children: [
           ActionTile(
-            label: 'DELETE\nINVOICE',
+            label: inv.quote ? 'DELETE\nQUOTE' : 'DELETE\nINVOICE',
             icon: Icons.delete_outline_rounded,
             bg: const Color(0xFFFDECEA),
             fg: C.red,
@@ -1140,7 +1263,7 @@ class _InvoicePanelState extends State<_InvoicePanel> {
             onTap: () async {
               final ok = await confirmPopup(
                 context,
-                'Delete this invoice?',
+                inv.quote ? 'Delete this quote?' : 'Delete this invoice?',
                 'DELETE',
                 warn: 'Invoice ${inv.code} will be permanently deleted. Its tasks go back to "not invoiced".',
               );
@@ -1170,10 +1293,12 @@ Future<void> _sendByEmail(BuildContext context, AppState s, Invoice inv, Project
     }
   }
   final ar = kLang == 'ar';
-  final subject = ar ? 'فاتورة ${inv.code} - ${p.name}' : 'Invoice ${inv.code} - ${p.name}';
+  final what = inv.quote ? (ar ? 'عرض سعر' : 'Quote') : (ar ? 'فاتورة' : 'Invoice');
+  final amount = inv.quote || !inv.partial ? inv.total : inv.balance;
+  final subject = '$what ${inv.code} - ${p.name}';
   final body = ar
-      ? 'مرحباً ${p.client}،\n\nمرفق فاتورة ${inv.code} بمبلغ ${money(inv.total)} ${inv.cur}.\nتاريخ الاستحقاق: ${dPill(inv.due)}.\n\nشكراً لك،\n${s.profile.name}'
-      : 'Hello ${p.client},\n\nPlease find invoice ${inv.code} for ${money(inv.total)} ${inv.cur}.\nDue date: ${dPill(inv.due)}.\n\nThank you,\n${s.profile.name}';
+      ? 'مرحباً ${p.client}،\n\nمرفق $what ${inv.code} بمبلغ ${money(amount)} ${inv.cur}.\n${inv.quote ? 'صالح حتى' : 'تاريخ الاستحقاق'}: ${dPill(inv.due)}.\n\nشكراً لك،\n${s.profile.name}'
+      : 'Hello ${p.client},\n\nPlease find ${what.toLowerCase()} ${inv.code} for ${money(amount)} ${inv.cur}.\n${inv.quote ? 'Valid until' : 'Due date'}: ${dPill(inv.due)}.\n\nThank you,\n${s.profile.name}';
   final uri = Uri.parse('mailto:$email?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}');
   var ok = false;
   try {
@@ -1184,6 +1309,47 @@ Future<void> _sendByEmail(BuildContext context, AppState s, Invoice inv, Project
   }
 }
 
+
+/// Asks for the amount (what is left by default) and the date of a payment.
+Future<void> _recordPayment(BuildContext context, AppState s, Invoice inv) async {
+  final amount = TextEditingController(text: _fmtAmt(inv.balance > 0 ? inv.balance : inv.total));
+  var date = DateTime.now();
+  final ok = await showPopup<bool>(
+    context,
+    (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('RECORD PAYMENT', style: inter(22, w: FontWeight.w300)),
+          const SizedBox(height: 6),
+          Text('${inv.code}  ·  balance ${money(inv.balance)} ${inv.cur}', style: inter(10.5, color: C.muted)),
+          const SizedBox(height: 14),
+          TField(controller: amount, hint: 'Amount in ${inv.cur}', keyboard: TextInputType.number),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () async {
+              final d = await pickDate(ctx, date);
+              if (d != null) set(() => date = d);
+            },
+            child: Pill(dPill(date), bg: C.lime, fg: C.navy, size: 11, hPad: 20),
+          ),
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(child: PBtn('CANCEL', () => Navigator.pop(ctx, false))),
+            const SizedBox(width: 8),
+            Expanded(child: PBtn('SAVE', () => Navigator.pop(ctx, true), primary: true)),
+          ]),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  final v = double.tryParse(amount.text.replaceAll(',', '').trim()) ?? 0;
+  if (v > 0) s.addPayment(inv, v, date);
+}
+
+String _fmtAmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
 // ───────────────────────── Monthly retainer ─────────────────────────
 Future<void> showRetainerPopup(BuildContext context, String projectId) =>

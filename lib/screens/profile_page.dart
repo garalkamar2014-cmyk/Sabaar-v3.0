@@ -24,6 +24,17 @@ class ProfilePage extends StatelessWidget {
     }
   }
 
+  Future<void> _pickLogo(BuildContext context, AppState s) async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 600, maxHeight: 600);
+      if (x == null) return;
+      s.profile.logo = base64Encode(await x.readAsBytes());
+      s.touch();
+    } catch (_) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the gallery')));
+    }
+  }
+
   Future<void> _edit(BuildContext context, AppState s, String title, String value, void Function(String) set, {TextInputType? kb}) async {
     final r = await promptText(context, title: title, initial: value, keyboard: kb);
     if (r == null) return;
@@ -105,8 +116,48 @@ class ProfilePage extends StatelessWidget {
         _field(context, s, 'Phone', p.phone, 'PHONE', (v) => p.phone = v, kb: TextInputType.phone),
         _field(context, s, 'City, country', p.city, 'CITY, COUNTRY', (v) => p.city = v),
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(32, 6, 32, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(32, 6, 32, 14),
           child: Text('These details appear on the invoices you send.', style: inter(9.5, color: C.muted)),
+        ),
+        sectionLabel('INVOICE DETAILS'),
+        SettingRow(
+          title: 'Logo',
+          sub: p.logo.isEmpty ? 'Shown at the top of your invoices' : 'Tap to change',
+          trailing: p.logoBytes == null
+              ? Icon(Icons.image_rounded, size: 18, color: C.navy)
+              : SizedBox(width: 44, height: 28, child: undark(Image.memory(p.logoBytes!, fit: BoxFit.contain))),
+          onTap: () => _pickLogo(context, s),
+        ),
+        if (p.logo.isNotEmpty)
+          SettingRow(
+            title: 'Remove logo',
+            danger: true,
+            onTap: () {
+              p.logo = '';
+              s.touch();
+            },
+          ),
+        SettingRow(
+          title: 'Payment details',
+          sub: p.payInfo.isEmpty ? 'Bank account, IBAN, wallet ... (shown on invoices)' : p.payInfo.replaceAll('\n', '  ·  '),
+          trailing: Icon(Icons.edit_rounded, size: 17, color: C.navy),
+          onTap: () async {
+            final r = await promptText(context, title: 'PAYMENT DETAILS', initial: p.payInfo, hint: 'Bank, account number, IBAN ...', maxLines: 5);
+            if (r == null) return;
+            p.payInfo = r.trim();
+            s.touch();
+          },
+        ),
+        SettingRow(
+          title: 'Default notes',
+          sub: p.terms.isEmpty ? 'Terms or a thank-you line for new invoices' : p.terms.replaceAll('\n', '  ·  '),
+          trailing: Icon(Icons.edit_rounded, size: 17, color: C.navy),
+          onTap: () async {
+            final r = await promptText(context, title: 'DEFAULT NOTES', initial: p.terms, hint: 'Payment terms, thank you ...', maxLines: 5);
+            if (r == null) return;
+            p.terms = r.trim();
+            s.touch();
+          },
         ),
       ],
     );
