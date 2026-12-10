@@ -447,6 +447,23 @@ const Map<String, String> _ar = {
   'The request timed out.': 'انتهت مهلة الطلب.',
   'Could not read the answer.': 'تعذرت قراءة الرد.',
   'Something went wrong.': 'حدث خطأ.',
+  // voice engine
+  'Writing it down ...': 'أكتب ما قلته ...',
+  'Allow the microphone for Sabaar in the phone settings.': 'اسمح بالميكروفون لتطبيق صبار من إعدادات الهاتف.',
+  'No audio was recorded.': 'لم يتم تسجيل أي صوت.',
+  'I did not hear anything. Try again, a little closer to the microphone.': 'لم أسمع شيئاً. حاول مجدداً وبالقرب من الميكروفون.',
+  'I did not hear anything. Try again, or switch the voice engine in Settings.': 'لم أسمع شيئاً. حاول مجدداً أو غيّر محرك الصوت من الإعدادات.',
+  'Voice engine': 'محرك الصوت',
+  'Phone recognizer (free, no key)': 'مُتعرّف الهاتف (مجاني، بدون مفتاح)',
+  'Whisper on Groq (best for dialects, needs the key)': 'Whisper عبر Groq (الأفضل للهجات، يحتاج المفتاح)',
+  'WHISPER': 'Whisper',
+  // ai page
+  'Hello': 'أهلاً',
+  'How can I help you today?': 'كيف أساعدك اليوم؟',
+  'Ask anything...': 'اسأل أي شيء...',
+  'Thinking ...': 'أفكر ...',
+  'Say or type a project and its tasks. Dates and prices are welcome.': 'قل أو اكتب مشروعاً ومهامه. المواعيد والأسعار مرحب بها.',
+  'Tap to add your free Groq key (console.groq.com). The assistant needs it.': 'اضغط لإضافة مفتاح Groq المجاني (console.groq.com). المساعد يحتاجه.',
   // weekdays
   'SAT': 'سبت',
   'SUN': 'أحد',
@@ -459,6 +476,10 @@ const Map<String, String> _ar = {
 
 const Map<String, String> _arTemplates = {
   '{} CLIENT': '{} عميل',
+  'Hello {}': 'أهلاً {}',
+  'Transcription failed (HTTP {}).': 'فشل التحويل إلى نص (HTTP {}).',
+  'Could not start the microphone ({}).': 'تعذر تشغيل الميكروفون ({}).',
+
   'Voice error: {}': 'خطأ صوتي: {}',
   'The assistant is not available right now ({}).': 'المساعد غير متاح الآن ({}).',
 

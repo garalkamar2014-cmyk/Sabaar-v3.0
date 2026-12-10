@@ -495,6 +495,7 @@ class AppState extends ChangeNotifier {
   // AI assistant (voice -> project and tasks). The key is kept apart from the data so backups never contain it.
   String groqKey = '';
   String voiceLocale = 'auto'; // 'auto' | 'ar-EG' | 'ar-SA' | 'ar-AE' | 'en-US'
+  String voiceEngine = 'whisper'; // 'whisper' (Groq, needs the key) | 'device' (phone recognizer)
   String get currency => space.currency;
   int get dueDays => space.dueDays;
   bool get alerts => space.alerts;
@@ -523,6 +524,11 @@ class AppState extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       await p.setString('sabaar_groq', groqKey);
     } catch (_) {}
+  }
+
+  void setVoiceEngine(String v) {
+    voiceEngine = v;
+    notifyListeners();
   }
 
   void setVoiceLocale(String v) {
@@ -602,6 +608,7 @@ class AppState extends ChangeNotifier {
           'nt': notifTasks,
           'ni': notifInvoices,
           'vl': voiceLocale,
+          've': voiceEngine,
           'na': notifAsked,
           'thm': themeMode,
           'dfm': darkFromMin,
@@ -646,6 +653,7 @@ class AppState extends ChangeNotifier {
     notifTasks = (st['nt'] ?? true) as bool;
     notifInvoices = (st['ni'] ?? true) as bool;
     voiceLocale = (st['vl'] ?? 'auto') as String;
+    voiceEngine = (st['ve'] ?? 'whisper') as String;
     notifAsked = (st['na'] ?? false) as bool;
     themeMode = (st['thm'] ?? 'light') as String;
     darkFromMin = (st['dfm'] ?? 1140) as int;

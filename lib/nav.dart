@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart' hide Text;
 import 'package:flutter/material.dart' hide Text;
 import 'package:provider/provider.dart';
+import 'ai_panel.dart';
 import 'dialogs.dart';
 import 'models.dart';
 import 'screens/project_screen.dart';
@@ -60,7 +61,7 @@ class _NavLayerState extends State<NavLayer> {
 
   void _ai() {
     _close();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI mode is coming soon')));
+    showAiAssistant(context);
   }
 
   Future<void> _newSpace() async {

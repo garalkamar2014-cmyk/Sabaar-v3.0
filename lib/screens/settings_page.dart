@@ -169,6 +169,12 @@ class SettingsPage extends StatelessWidget {
             s.setVoiceLocale(keys[(keys.indexOf(s.voiceLocale) + 1) % keys.length]);
           },
         ),
+        SettingRow(
+          title: 'Voice engine',
+          sub: s.voiceEngine == 'device' ? 'Phone recognizer (free, no key)' : 'Whisper on Groq (best for dialects, needs the key)',
+          trailing: Pill(s.voiceEngine == 'device' ? 'PHONE' : 'WHISPER', bg: C.tealSoft, fg: C.ink),
+          onTap: () => s.setVoiceEngine(s.voiceEngine == 'device' ? 'whisper' : 'device'),
+        ),
         sectionLabel('NOTIFICATIONS'),
         SettingRow(
           title: 'Morning summary',

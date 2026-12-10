@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 import 'package:http/http.dart' as http;
 import 'models.dart';
 import 'theme.dart' show kCurrencies, kCurrency;
@@ -28,6 +29,33 @@ class AiService {
     (model: 'openai/gpt-oss-120b', effort: false),
     (model: 'openai/gpt-oss-20b', effort: false),
   ];
+
+  /// Speech to text with Whisper on Groq. Understands Arabic dialects and mixed Arabic / English.
+  static Future<String> transcribe(String path, AppState s) async {
+    final key = s.groqKey.trim();
+    if (key.isEmpty) throw AiException('Add your Groq key in Settings first.');
+    if (!await File(path).exists()) throw AiException('No audio was recorded.');
+    final lang = s.voiceLocale.startsWith('ar') ? 'ar' : (s.voiceLocale == 'en-US' ? 'en' : null);
+    final req = http.MultipartRequest('POST', Uri.parse('https://api.groq.com/openai/v1/audio/transcriptions'))
+      ..headers['Authorization'] = 'Bearer $key'
+      ..fields['model'] = 'whisper-large-v3'
+      ..fields['temperature'] = '0'
+      ..fields['response_format'] = 'json'
+      ..fields['prompt'] = lang == 'en' ? 'New project, task, logo design, invoice, prices and dates.' : 'مشروع جديد، مهمة، تصميم شعار، هوية بصرية، فاتورة، جنيه، ريال، دولار، بكرة، الأسبوع الجاي.';
+    if (lang != null) req.fields['language'] = lang;
+    req.files.add(await http.MultipartFile.fromPath('file', path));
+    try {
+      final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+      if (res.statusCode == 401) throw AiException('The Groq key was rejected. Check it in Settings.');
+      if (res.statusCode == 429) throw AiException('Too many requests. Wait a minute and try again.');
+      if (res.statusCode != 200) throw AiException('Transcription failed (HTTP ${res.statusCode}).');
+      final text = (jsonDecode(utf8.decode(res.bodyBytes))['text'] ?? '').toString().trim();
+      if (text.isEmpty) throw AiException('I did not hear anything. Try again, a little closer to the microphone.');
+      return text;
+    } on TimeoutException {
+      throw AiException('The request timed out.');
+    }
+  }
 
   static Future<AiPlan> plan(String text, AppState s) async {
     final key = s.groqKey.trim();

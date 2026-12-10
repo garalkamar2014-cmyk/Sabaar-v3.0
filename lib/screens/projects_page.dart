@@ -4,7 +4,6 @@ import '../cards.dart';
 import '../dialogs.dart';
 import '../menu.dart';
 import 'search_page.dart';
-import '../ai_panel.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -42,7 +41,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
               },
             ),
             const SearchBtn(),
-            const VoiceBtn(),
             const MeBtn(),
           ],
         ),
