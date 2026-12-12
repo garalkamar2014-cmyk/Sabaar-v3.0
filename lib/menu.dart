@@ -65,14 +65,12 @@ Future<void> showAvatarMenu(BuildContext context) {
                 child: Transform.scale(
                   scale: 0.9 + 0.1 * Curves.easeOutBack.transform(a.value.clamp(0.0, 1.0).toDouble()),
                   alignment: AlignmentDirectional.topEnd,
-                  child: Opacity(
-                    opacity: a.value.clamp(0.0, 1.0).toDouble(),
-                    child: undark(SizedBox(
+                  child: undark(SizedBox(
                       width: 196,
                       child: LiquidGlass(
                         radius: 28,
                         tint: const Color(0xFF1B2433),
-                        opacity: 0.34,
+                        opacity: 0.38,
                         blur: 14,
                         padding: const EdgeInsets.all(7),
                         child: Material(
@@ -94,8 +92,7 @@ Future<void> showAvatarMenu(BuildContext context) {
                           ),
                         ),
                       ),
-                    )),
-                  ),
+                  )),
                 ),
               ),
             ),

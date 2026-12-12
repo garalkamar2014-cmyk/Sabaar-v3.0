@@ -718,9 +718,9 @@ class _EmptyStateState extends State<EmptyState> with SingleTickerProviderStateM
 }
 
 // ───────────────────────── Liquid glass ─────────────────────────
-/// A frosted, refracting-looking pane in the style of the new iOS "liquid glass":
-/// blurred and slightly saturated backdrop, a soft tint, a bright specular rim
-/// that fades around the edge, and a thin inner highlight.
+/// Clear frosted glass like the new iOS: the backdrop is blurred, a faint tint
+/// lifts it, and a single thin rim catches light on opposite corners.
+/// Kept deliberately light (one blur, no masks, no extra rings) so it stays smooth.
 class LiquidGlass extends StatelessWidget {
   final Widget? child;
   final double radius;
@@ -736,43 +736,33 @@ class LiquidGlass extends StatelessWidget {
     this.child,
     this.radius = 28,
     this.tint = Colors.white,
-    this.opacity = 0.10,
-    this.blur = 9,
+    this.opacity = 0.16,
+    this.blur = 14,
     this.shadow = true,
     this.width,
     this.height,
     this.padding,
   });
 
-  static ColorFilter get _sat => const ColorFilter.matrix(<double>[
-        1.55, -0.28, -0.05, 0, 0, //
-        -0.12, 1.45, -0.05, 0, 0,
-        -0.12, -0.28, 1.62, 0, 0,
-        0, 0, 0, 1, 0,
-      ]);
-
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(radius);
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: r,
-        boxShadow: shadow
-            ? [
-                BoxShadow(color: Colors.black.withOpacity(0.13), blurRadius: 26, spreadRadius: -2, offset: const Offset(0, 10)),
-                BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 4, offset: const Offset(0, 1)),
-              ]
-            : null,
-      ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: BackdropFilter(
-          filter: ImageFilter.compose(outer: _sat, inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur)),
-          child: CustomPaint(
-            painter: _GlassPainter(radius, tint, opacity),
-            child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+    return RepaintBoundary(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: r,
+          boxShadow: shadow ? [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 14, offset: const Offset(0, 5))] : null,
+        ),
+        child: ClipRRect(
+          borderRadius: r,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: CustomPaint(
+              painter: _GlassPainter(radius, tint, opacity),
+              child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+            ),
           ),
         ),
       ),
@@ -789,90 +779,25 @@ class _GlassPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final rad = math.min(radius, size.shortestSide / 2);
-    final rr = RRect.fromRectAndRadius(rect, Radius.circular(rad));
-    final bevel = math.min(size.shortestSide * 0.2, 13.0); // width of the lens-like edge
-
-    // 1. almost clear body with a whisper of tint
+    final rr = RRect.fromRectAndRadius(rect, Radius.circular(math.min(radius, size.shortestSide / 2)));
     canvas.drawRRect(
       rr,
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [tint.withOpacity(opacity * 0.9), tint.withOpacity(opacity * 0.45), tint.withOpacity(opacity * 0.75)],
+          colors: [tint.withOpacity(opacity * 1.3), tint.withOpacity(opacity * 0.6)],
         ).createShader(rect),
     );
-
-    canvas.save();
-    canvas.clipRRect(rr);
-
-    // 2. the thick edge: light gathers in a soft band just inside the border,
-    //    strongest top-left and bottom-right like a lens
     canvas.drawRRect(
-      rr,
+      rr.deflate(0.5),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = bevel * 2
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, bevel * 0.45)
+        ..strokeWidth = 1
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Colors.white.withOpacity(0.70), Colors.white.withOpacity(0.10), Colors.white.withOpacity(0.06), Colors.white.withOpacity(0.55)],
-          stops: const [0, 0.35, 0.62, 1],
-        ).createShader(rect),
-    );
-
-    // 3. a thin dark seam just inside the band, which makes the edge read as thick glass
-    canvas.drawRRect(
-      rr.deflate(bevel * 0.85),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.black.withOpacity(0.0), Colors.black.withOpacity(0.07), Colors.black.withOpacity(0.0)],
-        ).createShader(rect),
-    );
-
-    // 4. faint colour fringes where the glass bends light
-    canvas.drawRRect(
-      rr.deflate(bevel * 0.45),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2)
-        ..shader = LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [const Color(0xFFFFB3D9).withOpacity(0.55), Colors.transparent, const Color(0xFF9EC9FF).withOpacity(0.55)],
-          stops: const [0, 0.5, 1],
-        ).createShader(rect),
-    );
-
-    // 5. broad soft sheen across the upper half
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: const Alignment(0, 0.2),
-          colors: [Colors.white.withOpacity(0.16), Colors.white.withOpacity(0)],
-        ).createShader(rect),
-    );
-    canvas.restore();
-
-    // 6. crisp outer rim
-    canvas.drawRRect(
-      rr.deflate(0.6),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white.withOpacity(0.95), Colors.white.withOpacity(0.30), Colors.white.withOpacity(0.22), Colors.white.withOpacity(0.85)],
+          colors: [Colors.white.withOpacity(0.75), Colors.white.withOpacity(0.12), Colors.white.withOpacity(0.12), Colors.white.withOpacity(0.55)],
           stops: const [0, 0.3, 0.7, 1],
         ).createShader(rect),
     );

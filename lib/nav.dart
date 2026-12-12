@@ -156,8 +156,8 @@ class _NavLayerState extends State<NavLayer> {
         height: _h,
         child: LiquidGlass(
           radius: _h / 2,
-          opacity: 0.10,
-          blur: 8,
+          opacity: 0.16,
+          blur: 14,
           padding: const EdgeInsets.all(_pad),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -181,8 +181,8 @@ class _NavLayerState extends State<NavLayer> {
           height: _h,
           radius: _h / 2,
           tint: C.limeBright,
-          opacity: 0.42,
-          blur: 8,
+          opacity: 0.5,
+          blur: 14,
           child: Center(
             child: AnimatedRotation(
               turns: open ? 0.125 : 0,
@@ -225,10 +225,7 @@ class _NavLayerState extends State<NavLayer> {
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: 260 + ((n - 1 - k) * 60)),
       curve: Interval(delay.clamp(0.0, 0.5).toDouble(), 1, curve: Curves.easeOutBack),
-      builder: (context, t, child) => Opacity(
-        opacity: t.clamp(0.0, 1.0).toDouble(),
-        child: Transform.translate(offset: Offset(0, (1 - t) * 24), child: Transform.scale(scale: 0.85 + 0.15 * t, alignment: Alignment.bottomRight, child: child)),
-      ),
+      builder: (context, t, child) => Transform.translate(offset: Offset(0, (1 - t) * 24), child: Transform.scale(scale: 0.85 + 0.15 * t, alignment: Alignment.bottomRight, child: child)),
       child: _row(m),
     );
   }
@@ -249,8 +246,8 @@ class _NavLayerState extends State<NavLayer> {
                     width: 56,
                     height: 56,
                     radius: 20,
-                    opacity: 0.14,
-                    blur: 8,
+                    opacity: 0.16,
+                    blur: 14,
                     child: Center(child: Icon(m.icon, size: 27, color: Colors.white)),
                   ),
                 ],
