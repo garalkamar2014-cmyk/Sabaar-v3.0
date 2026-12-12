@@ -28,7 +28,7 @@ class SpacesScreen extends StatelessWidget {
                   sub: s.profile.name.toUpperCase(),
                   actions: const [MeBtn()],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 for (final sp in s.spaces)
                   Reveal(
                     index: s.spaces.indexOf(sp),

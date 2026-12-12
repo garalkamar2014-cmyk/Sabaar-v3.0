@@ -107,6 +107,12 @@ class SettingsPage extends StatelessWidget {
           },
         ),
         SettingRow(
+          title: 'Wallpaper',
+          sub: 'Pick a landscape for the app background',
+          trailing: Pill(s.wallpaper == 0 ? 'NONE' : '${s.wallpaper} / 10', bg: C.tealSoft, fg: C.ink),
+          onTap: () => _pickWallpaper(context, s),
+        ),
+        SettingRow(
           title: 'Appearance',
           sub: s.themeMode == 'auto' ? 'Dark mode follows day and night' : 'Light or dark look',
           trailing: Pill(s.themeMode == 'dark' ? 'DARK' : (s.themeMode == 'auto' ? 'AUTO' : 'LIGHT'), bg: C.tealSoft, fg: C.ink),
@@ -260,6 +266,51 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
+
+Future<void> _pickWallpaper(BuildContext context, AppState s) => showPopup<void>(
+      context,
+      (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('WALLPAPER', style: inter(24, w: FontWeight.w300)),
+          const SizedBox(height: 4),
+          Text('Shown in light mode', style: inter(11, color: C.popupInk)),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 400,
+            child: SingleChildScrollView(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (int n = 0; n <= 10; n++)
+                    GestureDetector(
+                      onTap: () {
+                        s.setWallpaper(n);
+                        Navigator.pop(ctx);
+                      },
+                      child: Container(
+                        width: 78,
+                        height: 150,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: C.popupCell,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: s.wallpaper == n ? C.teal : Colors.transparent, width: 3),
+                        ),
+                        child: n == 0
+                            ? Center(child: Text('NONE', style: inter(10, w: FontWeight.w800, color: C.popupInk)))
+                            : Image.asset(wallpaperAsset(n), fit: BoxFit.cover, alignment: Alignment.bottomCenter, cacheWidth: 240),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
 Future<void> _pickAppearance(BuildContext context, AppState s) => showPopup<void>(
       context,

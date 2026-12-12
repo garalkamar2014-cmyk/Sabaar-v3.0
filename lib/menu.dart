@@ -72,8 +72,8 @@ Future<void> showAvatarMenu(BuildContext context) {
                       child: LiquidGlass(
                         radius: 28,
                         tint: const Color(0xFF1B2433),
-                        opacity: 0.46,
-                        blur: 26,
+                        opacity: 0.34,
+                        blur: 14,
                         padding: const EdgeInsets.all(7),
                         child: Material(
                           color: Colors.transparent,

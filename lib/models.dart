@@ -461,6 +461,7 @@ class AppState extends ChangeNotifier {
   bool notifAsked = false;
   // appearance (global): 'light', 'dark' or 'auto' (dark between darkFromMin and darkToMin)
   String themeMode = 'light';
+  int wallpaper = 0;
   int darkFromMin = 19 * 60;
   int darkToMin = 6 * 60;
   Timer? _themeTimer;
@@ -481,6 +482,12 @@ class AppState extends ChangeNotifier {
     kDark = d;
     notifyListeners();
     rebuildAll();
+  }
+
+  void setWallpaper(int n) {
+    wallpaper = n.clamp(0, 10);
+    kWallpaper.value = wallpaper;
+    notifyListeners();
   }
 
   void setAppearance({String? mode, int? from, int? to}) {
@@ -613,6 +620,7 @@ class AppState extends ChangeNotifier {
           've': voiceEngine,
           'na': notifAsked,
           'thm': themeMode,
+          'wp': wallpaper,
           'dfm': darkFromMin,
           'dtm': darkToMin,
         },
@@ -659,6 +667,8 @@ class AppState extends ChangeNotifier {
     voiceEngine = (st['ve'] ?? 'whisper') as String;
     notifAsked = (st['na'] ?? false) as bool;
     themeMode = (st['thm'] ?? 'light') as String;
+    wallpaper = ((st['wp'] ?? 0) as num).toInt().clamp(0, 10);
+    kWallpaper.value = wallpaper;
     darkFromMin = (st['dfm'] ?? 1140) as int;
     darkToMin = (st['dtm'] ?? 360) as int;
     // older data kept these settings globally: copy them into every space that has none of its own

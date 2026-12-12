@@ -156,7 +156,8 @@ class _NavLayerState extends State<NavLayer> {
         height: _h,
         child: LiquidGlass(
           radius: _h / 2,
-          opacity: 0.20,
+          opacity: 0.10,
+          blur: 8,
           padding: const EdgeInsets.all(_pad),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -180,7 +181,8 @@ class _NavLayerState extends State<NavLayer> {
           height: _h,
           radius: _h / 2,
           tint: C.limeBright,
-          opacity: 0.62,
+          opacity: 0.42,
+          blur: 8,
           child: Center(
             child: AnimatedRotation(
               turns: open ? 0.125 : 0,
@@ -247,8 +249,8 @@ class _NavLayerState extends State<NavLayer> {
                     width: 56,
                     height: 56,
                     radius: 20,
-                    opacity: 0.30,
-                    blur: 18,
+                    opacity: 0.14,
+                    blur: 8,
                     child: Center(child: Icon(m.icon, size: 27, color: Colors.white)),
                   ),
                 ],

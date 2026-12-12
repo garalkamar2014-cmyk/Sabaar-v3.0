@@ -45,7 +45,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
             const MeBtn(),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
         if (day == null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
