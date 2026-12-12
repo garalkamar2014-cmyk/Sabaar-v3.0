@@ -29,7 +29,7 @@ class SubPage extends StatelessWidget {
               ),
               actions: actions,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 8),
             ...children,
           ],
         ),

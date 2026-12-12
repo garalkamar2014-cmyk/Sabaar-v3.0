@@ -69,14 +69,16 @@ class _NavLayerState extends State<NavLayer> {
     await showSpaceDialog(context);
   }
 
-  static const double _h = 48; // height of every nav item
-  static const double _gap = 6;
+  static const double _h = 56; // height of the glass bar and of the plus button
+  static const double _ih = 44; // height of a tab inside the bar
+  static const double _pad = 6;
+  static const double _gap = 4;
+  static const double _plusGap = 10;
   static const _tabs = [
     (Icons.pie_chart_rounded, 'TODAY'),
     (Icons.description_rounded, 'PROJECTS'),
     (Icons.receipt_rounded, 'INVOICES'),
   ];
-  static List<BoxShadow> get _shadow => [BoxShadow(color: C.sh(0x1F), blurRadius: 14, offset: const Offset(0, 6))];
 
   TextStyle get _labelStyle => inter(13, w: FontWeight.w700, color: C.navy);
 
@@ -86,12 +88,14 @@ class _NavLayerState extends State<NavLayer> {
   }
 
   /// width of the open (selected) tab: icon + label
-  double _pillW(int i) => 16 + 22 + 8 + _labelW(tr(_tabs[i].$2)) + 18;
+  double _pillW(int i) => 14 + 22 + 8 + _labelW(tr(_tabs[i].$2)) + 16;
 
-  double get _rowW {
+  double get _barW {
     final on = widget.index.clamp(0, 2);
-    return _pillW(on) + _h * 2 + _h + _gap * 3;
+    return _pad * 2 + _pillW(on) + _ih * 2 + _gap * 2;
   }
+
+  double get _rowW => _barW + _plusGap + _h;
 
   Widget _tab(int i) {
     final on = widget.index == i;
@@ -103,27 +107,33 @@ class _NavLayerState extends State<NavLayer> {
       },
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
-        width: on ? _pillW(i) : _h,
-        height: _h,
+        width: on ? _pillW(i) : _ih,
+        height: _ih,
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
-          color: on ? Colors.white : Colors.white.withOpacity(0.38),
-          borderRadius: BorderRadius.circular(_h / 2),
-          border: on ? null : Border.all(color: Colors.white.withOpacity(0.8), width: 1.4),
-          boxShadow: _shadow,
+          borderRadius: BorderRadius.circular(_ih / 2),
+          gradient: on
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Colors.white.withOpacity(0.92), Colors.white.withOpacity(0.62)],
+                )
+              : null,
+          border: on ? Border.all(color: Colors.white.withOpacity(0.95), width: 1.2) : null,
+          boxShadow: on ? [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 10, offset: const Offset(0, 3))] : null,
         ),
         child: Stack(children: [
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 300),
+            duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
-            left: on ? 16 : (_h - 22) / 2 - 1.4,
-            top: (_h - 22) / 2 - (on ? 0 : 1.4),
-            child: Icon(e.$1, size: 22, color: on ? C.navy : C.navy.withOpacity(0.5)),
+            left: on ? 14 : (_ih - 22) / 2,
+            top: (_ih - 22) / 2,
+            child: Icon(e.$1, size: 22, color: on ? C.navy : C.navy.withOpacity(0.62)),
           ),
           Positioned(
-            left: 46,
+            left: 44,
             top: 0,
             bottom: 0,
             child: Center(
@@ -139,14 +149,25 @@ class _NavLayerState extends State<NavLayer> {
     );
   }
 
-  Widget _navRow() => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (int i = 0; i < 3; i++) ...[
-            _tab(i),
-            const SizedBox(width: _gap),
-          ],
-        ],
+  Widget _navRow() => AnimatedContainer(
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+        width: _barW,
+        height: _h,
+        child: Glass(
+          radius: _h / 2,
+          opacity: 0.20,
+          padding: const EdgeInsets.all(_pad),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: _gap),
+                _tab(i),
+              ],
+            ],
+          ),
+        ),
       );
 
   Widget _plus() => GestureDetector(
@@ -154,14 +175,19 @@ class _NavLayerState extends State<NavLayer> {
           tick();
           setState(() => open = !open);
         },
-        child: Container(
+        child: Glass(
           width: _h,
           height: _h,
-          decoration: BoxDecoration(color: C.limeBright, shape: BoxShape.circle, boxShadow: _shadow),
-          child: AnimatedRotation(
-            turns: open ? 0.125 : 0,
-            duration: const Duration(milliseconds: 180),
-            child: Icon(Icons.add_rounded, size: 30, color: C.navy),
+          radius: _h / 2,
+          tint: C.limeBright,
+          opacity: 0.62,
+          child: Center(
+            child: AnimatedRotation(
+              turns: open ? 0.125 : 0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutBack,
+              child: Icon(Icons.add_rounded, size: 30, color: C.navy),
+            ),
           ),
         ),
       );
@@ -217,11 +243,13 @@ class _NavLayerState extends State<NavLayer> {
                 children: [
                   Text(m.label, textAlign: TextAlign.right, style: inter(16, w: FontWeight.w800, color: Colors.white, h: 1.12)),
                   const SizedBox(width: 14),
-                  Container(
+                  Glass(
                     width: 56,
                     height: 56,
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                    child: Icon(m.icon, size: 28, color: C.navy),
+                    radius: 20,
+                    opacity: 0.30,
+                    blur: 18,
+                    child: Center(child: Icon(m.icon, size: 27, color: Colors.white)),
                   ),
                 ],
               ),
@@ -271,7 +299,7 @@ class _NavLayerState extends State<NavLayer> {
             child: Row(
               mainAxisAlignment: widget.spacesMode ? MainAxisAlignment.end : MainAxisAlignment.center,
               children: [
-                if (!widget.spacesMode) _navRow(),
+                if (!widget.spacesMode) ...[_navRow(), const SizedBox(width: _plusGap)],
                 _plus(),
               ],
             ),

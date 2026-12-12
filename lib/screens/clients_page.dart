@@ -83,7 +83,7 @@ class _ClientCard extends StatelessWidget {
                 children: [
                   Text(c.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(16, w: FontWeight.w700, color: C.ink, ls: -0.2)),
                   line(Icons.mail_outline_rounded, c.email),
-                  line(Icons.phone_outlined, c.phone),
+                  line(Icons.phone_outlined, ltr(c.phone)),
                   line(Icons.place_outlined, c.city),
                 ],
               ),

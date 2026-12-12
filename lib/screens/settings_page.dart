@@ -208,8 +208,13 @@ class SettingsPage extends StatelessWidget {
           trailing: MiniSwitch(value: s.notifTasks, onChanged: (v) => s.setNotif(tasks: v)),
         ),
         SettingRow(
+          title: 'Late tasks',
+          sub: 'Every morning while a task is past its due date',
+          trailing: MiniSwitch(value: s.notifLate, onChanged: (v) => s.setNotif(late: v)),
+        ),
+        SettingRow(
           title: 'Overdue invoices',
-          sub: 'Notify the morning after an invoice passes its due date',
+          sub: 'Every morning while an invoice is past its due date',
           trailing: MiniSwitch(value: s.notifInvoices, onChanged: (v) => s.setNotif(invoices: v)),
         ),
         SettingRow(

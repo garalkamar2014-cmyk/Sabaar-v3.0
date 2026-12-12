@@ -15,6 +15,7 @@ import 'dialogs.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'screens/project_screen.dart';
+import 'logo_path.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -264,21 +265,10 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         ),
       );
 
-  List<Color> get _orbColors => [C.teal, C.limeBright, Color.lerp(C.navy, Colors.white, 0.35)!, Colors.white];
-
   Widget _orb(double size) => SizedBox(
         width: size,
         height: size,
-        child: Stack(alignment: Alignment.center, children: [
-          Positioned.fill(child: CustomPaint(painter: _OrbPainter(this, _orbColors, _frame))),
-          ValueListenableBuilder<int>(
-            valueListenable: _frame,
-            builder: (_, __, ___) => Transform.scale(
-              scale: 1 + 0.05 * math.sin(t * 1.8) + 0.12 * energy * math.sin(t * 6),
-              child: Opacity(opacity: 0.94, child: Cactus(size: size * 0.2, color: Colors.white, dot: const Color(0xFF0A1226))),
-            ),
-          ),
-        ]),
+        child: CustomPaint(painter: _Logo3DPainter(this, _frame)),
       );
 
   Widget _bars() => SizedBox(
@@ -576,89 +566,144 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
   }
 }
 
-/// The animated orb: a glass sphere with drifting colour blobs and light ribbons in the app palette.
-class _OrbPainter extends CustomPainter {
+/// The Sabaar cactus as a floating piece of thick, iridescent glass:
+/// stacked layers give the depth, a perspective turn gives the 3D, and the
+/// colours slide between the app's navy, teal and lime.
+class _Logo3DPainter extends CustomPainter {
   final _AiPageState s;
-  final List<Color> cols;
-  _OrbPainter(this.s, this.cols, Listenable repaint) : super(repaint: repaint);
+  _Logo3DPainter(this.s, Listenable repaint) : super(repaint: repaint);
+
+  static const _layers = 24;
+  static const _depth = 3.6; // thickness, in the logo's 24-unit grid
+
+  Color _ramp(double v) {
+    v = v.clamp(0.0, 1.0).toDouble();
+    final stops = <Color>[
+      Color.lerp(C.navy, Colors.black, 0.55)!,
+      C.navy,
+      C.teal,
+      Color.lerp(C.teal, Colors.white, 0.55)!,
+      C.limeBright,
+      Colors.white,
+    ];
+    final x = v * (stops.length - 1);
+    final i = x.floor().clamp(0, stops.length - 2);
+    return Color.lerp(stops[i], stops[i + 1], x - i)!;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
     final e = s.energy;
-    final r = size.shortestSide * 0.31 * (1 + 0.025 * math.sin(s.t * 1.8) + 0.04 * e * math.sin(s.t * 6.5));
     final ph = s.phase * 2 * math.pi;
-    final ball = Rect.fromCircle(center: c, radius: r);
+    final yaw = 0.72 * math.sin(ph * 0.9) + 0.10 * math.sin(ph * 2.3);
+    final pitch = 0.24 * math.sin(ph * 0.67 + 1.0);
+    final sc = size.shortestSide * (0.50 + 0.03 * e) / 24;
+    final bob = math.sin(s.t * 1.5) * size.height * 0.02;
+    final c = Offset(size.width / 2, size.height / 2 - size.height * 0.02 + bob);
 
-    // soft glow around the sphere
-    final glowR = r * (2.0 + 0.3 * e);
+    // halo behind the glass
+    final glowR = size.shortestSide * (0.46 + 0.10 * e);
     canvas.drawCircle(
       c,
       glowR,
-      Paint()..shader = RadialGradient(colors: [cols[0].withOpacity(0.30 + 0.25 * e), cols[0].withOpacity(0)]).createShader(Rect.fromCircle(center: c, radius: glowR)),
+      Paint()..shader = RadialGradient(colors: [C.teal.withOpacity(0.34 + 0.22 * e), C.limeBright.withOpacity(0.06), Colors.transparent], stops: const [0, 0.55, 1]).createShader(Rect.fromCircle(center: c, radius: glowR)),
     );
 
-    // sphere body
+    // soft floor glow that shrinks as the logo rises
+    final lift = (bob / (size.height * 0.02) + 1) / 2; // 0..1
+    final floorC = Offset(size.width / 2, size.height * 0.9);
     canvas.save();
-    canvas.clipPath(Path()..addOval(ball));
+    canvas.translate(floorC.dx, floorC.dy);
+    canvas.scale(1, 0.16);
     canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.45),
-          radius: 1.05,
-          colors: [cols[2].withOpacity(0.22), const Color(0xFF050A18)],
-        ).createShader(ball),
+      Offset.zero,
+      size.shortestSide * (0.30 - 0.03 * lift),
+      Paint()..shader = RadialGradient(colors: [C.limeBright.withOpacity(0.38 + 0.2 * e), Colors.transparent]).createShader(Rect.fromCircle(center: Offset.zero, radius: size.shortestSide * 0.3)),
     );
-    for (int i = 0; i < 4; i++) {
-      final a = ph * (i.isEven ? 1 : -1) * (0.8 + 0.3 * i) + i * 1.9;
-      final d = r * (0.38 + 0.12 * math.sin(ph * 0.7 + i));
-      final p = c + Offset(math.cos(a), math.sin(a)) * d;
-      final br = r * (0.78 + 0.18 * e);
-      final col = cols[i % 3];
-      canvas.drawCircle(
-        p,
-        br,
-        Paint()
-          ..blendMode = BlendMode.plus
-          ..shader = RadialGradient(colors: [col.withOpacity(0.50 + 0.3 * e), col.withOpacity(0)]).createShader(Rect.fromCircle(center: p, radius: br)),
-      );
-    }
     canvas.restore();
 
-    // light ribbons
-    for (int k = 0; k < 2; k++) {
+    Matrix4 m(double z) => Matrix4.identity()
+      ..translate(c.dx, c.dy)
+      ..setEntry(3, 2, -1 / (size.shortestSide * 2.6))
+      ..rotateX(pitch)
+      ..rotateY(yaw)
+      ..translate(0.0, 0.0, z * sc)
+      ..scale(sc)
+      ..translate(-12.0, -12.0);
+
+    // glow hugging the silhouette
+    canvas.save();
+    canvas.transform(m(0).storage);
+    canvas.drawPath(
+      kCactus,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5)
+        ..color = C.limeBright.withOpacity(0.28 + 0.3 * e),
+    );
+    canvas.restore();
+
+    // the body: layers from back to front
+    final shift = yaw * 0.28;
+    for (int i = 0; i <= _layers; i++) {
+      final u = i / _layers;
+      final z = (u - 0.5) * _depth;
       canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(ph * (k == 0 ? 0.7 : -0.5) + k * 1.3);
-      final rect = Rect.fromCenter(center: Offset.zero, width: r * 2.08, height: r * (0.95 + 0.3 * e) * (k == 0 ? 1.0 : 0.78));
-      canvas.drawOval(
-        rect,
+      canvas.transform(m(z).storage);
+      final col = _ramp(0.12 + 0.78 * u + shift);
+      canvas.drawPath(kCactus, Paint()..color = C.navy.withOpacity(0.05)..isAntiAlias = true);
+      canvas.drawPath(
+        kCactus,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.3)
-          ..shader = SweepGradient(
-            colors: [Colors.white.withOpacity(0), cols[1].withOpacity(0.95), cols[0].withOpacity(0.95), Colors.white.withOpacity(0)],
-            stops: const [0, 0.35, 0.7, 1],
-          ).createShader(rect),
+          ..strokeWidth = 0.5
+          ..isAntiAlias = true
+          ..color = col.withOpacity(0.50 + 0.35 * u),
       );
       canvas.restore();
     }
 
-    // glass rim
-    canvas.drawCircle(
-      c,
-      r,
+    // front face
+    canvas.save();
+    canvas.transform(m(_depth / 2).storage);
+    const box = Rect.fromLTWH(0, 0, 24, 24);
+    canvas.drawPath(
+      kCactus,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [C.teal.withOpacity(0.40), Color.lerp(C.navy, Colors.black, 0.4)!.withOpacity(0.62), Color.lerp(C.navy, Colors.black, 0.5)!.withOpacity(0.62), C.limeBright.withOpacity(0.28)],
+          stops: const [0, 0.4, 0.72, 1],
+        ).createShader(box),
+    );
+    // bright, colour-shifting rim
+    canvas.drawPath(
+      kCactus,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
+        ..strokeWidth = 0.42
         ..shader = SweepGradient(
-          transform: GradientRotation(ph),
-          colors: [Colors.white.withOpacity(0.9), cols[0].withOpacity(0.25), cols[1].withOpacity(0.75), Colors.white.withOpacity(0.9)],
-        ).createShader(ball),
+          center: Alignment.center,
+          transform: GradientRotation(ph * 0.8),
+          colors: [C.limeBright, Colors.white, C.teal, Color.lerp(C.teal, Colors.white, 0.6)!, C.limeBright],
+        ).createShader(box),
     );
+    // specular streak
+    canvas.drawPath(
+      kCactus,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.7
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.55)
+        ..shader = LinearGradient(
+          begin: Alignment(-1 + 0.6 * math.sin(ph), -1),
+          end: Alignment(0.2, 0.5),
+          colors: [Colors.white.withOpacity(0.95), Colors.white.withOpacity(0)],
+        ).createShader(box),
+    );
+    canvas.restore();
   }
 
   @override

@@ -44,7 +44,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
             const MeBtn(),
           ],
         ),
-        const SizedBox(height: 21),
+        const SizedBox(height: 8),
         if (day == null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 19),

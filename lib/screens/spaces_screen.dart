@@ -26,10 +26,9 @@ class SpacesScreen extends StatelessWidget {
                 PageHeader(
                   title: 'SPACES',
                   sub: s.profile.name.toUpperCase(),
-                  backdrop: const SizedBox(width: 92, height: 92, child: CustomPaint(painter: _PlanetPainter())),
                   actions: const [MeBtn()],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 8),
                 for (final sp in s.spaces)
                   Reveal(
                     index: s.spaces.indexOf(sp),

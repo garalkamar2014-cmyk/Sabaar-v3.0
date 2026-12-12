@@ -25,19 +25,6 @@ class _InvoicesPageState extends State<InvoicesPage> {
     final list = lists[tab];
 
     return Stack(children: [
-      Positioned.fill(
-        child: IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [C.teal.withOpacity(0.16), C.teal.withOpacity(0.08)],
-              ),
-            ),
-          ),
-        ),
-      ),
       Column(
       children: [
         PageHeader(
@@ -58,7 +45,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
             const MeBtn(),
           ],
         ),
-        const SizedBox(height: 21),
+        const SizedBox(height: 8),
         if (day == null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -72,7 +59,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
         ],
         Expanded(
           child: day != null

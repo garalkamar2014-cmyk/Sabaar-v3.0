@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'dart:typed_data';
 import 'package:flutter/material.dart' hide Text;
+import 'logo_path.dart';
 import 'theme.dart';
 import 'l10n.dart';
 
@@ -105,17 +106,6 @@ class AppBackground extends StatelessWidget {
     return Stack(
       children: [
         const Positioned.fill(child: ColoredBox(color: C.bg)),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-0.45, -0.75),
-                radius: 0.95,
-                colors: [C.blobA.withOpacity(0.5), C.blobA.withOpacity(0)],
-              ),
-            ),
-          ),
-        ),
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -424,60 +414,36 @@ class _TFieldState extends State<TField> {
 class Cactus extends StatelessWidget {
   final double size;
   final Color? color;
-  final Color dot;
+  final Color? dot; // kept for old calls; the dots are real holes now
   final Gradient? gradient;
-  const Cactus({super.key, required this.size, this.color, this.dot = C.bg, this.gradient});
+  const Cactus({super.key, required this.size, this.color, this.dot, this.gradient});
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size(size, size), painter: _CactusPainter(color ?? C.navy, dot, gradient));
+      CustomPaint(size: Size(size, size), painter: _CactusPainter(color ?? C.navy, gradient));
 }
 
 class _CactusPainter extends CustomPainter {
   final Color color;
-  final Color dot;
   final Gradient? gradient;
-  _CactusPainter(this.color, this.dot, this.gradient);
-
-  Path _slot(double x0, double x1, double yTop, double yBot) {
-    final c = (x0 + x1) / 2;
-    final r = (x1 - x0) / 2;
-    final rect = Path()..addRect(Rect.fromLTRB(x0 - 1, yTop - r, x1 + 1, yBot));
-    final circ = Path()..addOval(Rect.fromCircle(center: Offset(c, yTop - r), radius: r));
-    return Path.combine(PathOperation.difference, rect, circ);
-  }
+  _CactusPainter(this.color, this.gradient);
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 370);
     final p = Paint()..isAntiAlias = true;
     if (gradient != null) {
-      p.shader = gradient!.createShader(const Rect.fromLTWH(0, 0, 370, 370));
+      p.shader = gradient!.createShader(Offset.zero & size);
     } else {
       p.color = color;
     }
-    final body = Path()..addRRect(RRect.fromLTRBR(108, 0, 262, 370, const Radius.circular(77)));
-    final la = Path()
-      ..addRRect(RRect.fromLTRBAndCorners(0, 77, 77, 230,
-          topLeft: const Radius.circular(38), topRight: const Radius.circular(38), bottomLeft: const Radius.circular(77)));
-    final ra = Path()
-      ..addRRect(RRect.fromLTRBAndCorners(293, 154, 370, 308,
-          topLeft: const Radius.circular(38), topRight: const Radius.circular(38), bottomRight: const Radius.circular(77)));
-    canvas.drawPath(body, p);
-    canvas.drawPath(la, p);
-    canvas.drawPath(ra, p);
-    canvas.drawPath(_slot(77, 108, 154, 230), p);
-    canvas.drawPath(_slot(262, 293, 230, 308), p);
-    final d = Paint()..color = dot;
-    for (final o in const [Offset(162, 99), Offset(208, 192), Offset(162, 285)]) {
-      canvas.drawCircle(o, 23, d);
-    }
+    canvas.save();
+    canvas.scale(size.width / 24);
+    canvas.drawPath(kCactus, p);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _CactusPainter old) => old.color != color || old.dot != dot;
+  bool shouldRepaint(covariant _CactusPainter o) => o.color != color || o.gradient != gradient;
 }
 
 // ───────────────────────── Donut ─────────────────────────
@@ -594,52 +560,35 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = date ?? DateTime.now();
     final top = MediaQuery.of(context).padding.top;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: const Alignment(-1, -0.4),
-          end: const Alignment(1, 0.7),
-          colors: [C.hdr1, C.hdr2, C.hdr3],
-        ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
-        boxShadow: [BoxShadow(color: C.sh(0x2E), blurRadius: 5, offset: const Offset(0, 2))],
-      ),
-      child: Stack(
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(24, top + 12, 24, 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (backdrop != null) PositionedDirectional(end: 8, top: top + 4, child: backdrop!),
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(30, top + 26, 30, 22),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (leading != null) ...[leading!, const SizedBox(width: 12)],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                if (sub != null)
+                  Text(sub!, style: inter(10, w: FontWeight.w500, color: C.navy))
+                else
+                  Text.rich(TextSpan(
+                    style: inter(11.5, w: FontWeight.w300),
                     children: [
-                      if (sub != null)
-                        Text(sub!, style: inter(10, w: FontWeight.w500, color: C.navy))
-                      else
-                        Text.rich(TextSpan(
-                          style: inter(11.5, w: FontWeight.w300),
-                          children: [
-                            TextSpan(text: '${monthShort[now.month - 1]} '),
-                            TextSpan(text: '${now.day}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                            TextSpan(text: ', ${now.year}'),
-                          ],
-                        )),
-                      Text(title, style: inter(30, w: FontWeight.w800, ls: -0.6, h: 1.12)),
+                      TextSpan(text: '${monthShort[now.month - 1]} '),
+                      TextSpan(text: '${now.day}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      TextSpan(text: ', ${now.year}'),
                     ],
-                  ),
-                ),
-                for (int i = 0; i < actions.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  actions[i],
-                ],
+                  )),
+                Text(title, style: inter(30, w: FontWeight.w800, ls: -0.6, h: 1.12)),
               ],
             ),
           ),
+          for (int i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            actions[i],
+          ],
         ],
       ),
     );
@@ -758,4 +707,137 @@ class _EmptyStateState extends State<EmptyState> with SingleTickerProviderStateM
           ],
         ),
       );
+}
+
+// ───────────────────────── Liquid glass ─────────────────────────
+/// A frosted, refracting-looking pane in the style of the new iOS "liquid glass":
+/// blurred and slightly saturated backdrop, a soft tint, a bright specular rim
+/// that fades around the edge, and a thin inner highlight.
+class Glass extends StatelessWidget {
+  final Widget? child;
+  final double radius;
+  final Color tint;
+  final double opacity; // strength of the tint (0..1)
+  final double blur;
+  final bool shadow;
+  final double? width;
+  final double? height;
+  final EdgeInsetsGeometry? padding;
+  const Glass({
+    super.key,
+    this.child,
+    this.radius = 28,
+    this.tint = Colors.white,
+    this.opacity = 0.22,
+    this.blur = 22,
+    this.shadow = true,
+    this.width,
+    this.height,
+    this.padding,
+  });
+
+  static ColorFilter get _sat => const ColorFilter.matrix(<double>[
+        1.55, -0.28, -0.05, 0, 0, //
+        -0.12, 1.45, -0.05, 0, 0,
+        -0.12, -0.28, 1.62, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius);
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: shadow
+            ? [
+                BoxShadow(color: Colors.black.withOpacity(0.13), blurRadius: 26, spreadRadius: -2, offset: const Offset(0, 10)),
+                BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 4, offset: const Offset(0, 1)),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ImageFilter.compose(outer: _sat, inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur)),
+          child: CustomPaint(
+            painter: _GlassPainter(radius, tint, opacity),
+            child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassPainter extends CustomPainter {
+  final double radius;
+  final Color tint;
+  final double opacity;
+  _GlassPainter(this.radius, this.tint, this.opacity);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rr = RRect.fromRectAndRadius(rect, Radius.circular(math.min(radius, size.shortestSide / 2)));
+    // body: lighter at the top-left, clearer at the bottom-right
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [tint.withOpacity(opacity * 1.35), tint.withOpacity(opacity * 0.7), tint.withOpacity(opacity * 1.0)],
+          stops: const [0, 0.55, 1],
+        ).createShader(rect),
+    );
+    // soft light pooling along the top edge
+    canvas.save();
+    canvas.clipRRect(rr);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, size.height * 0.5),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withOpacity(0.20), Colors.white.withOpacity(0)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.5)),
+    );
+    canvas.restore();
+    // specular rim: bright on opposite corners, faint between them
+    canvas.drawRRect(
+      rr.deflate(0.7),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withOpacity(0.95),
+            Colors.white.withOpacity(0.18),
+            Colors.white.withOpacity(0.10),
+            Colors.white.withOpacity(0.70),
+          ],
+          stops: const [0, 0.32, 0.66, 1],
+        ).createShader(rect),
+    );
+    // inner highlight line
+    canvas.drawRRect(
+      rr.deflate(3),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withOpacity(0.35), Colors.white.withOpacity(0)],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlassPainter o) => o.radius != radius || o.tint != tint || o.opacity != opacity;
 }

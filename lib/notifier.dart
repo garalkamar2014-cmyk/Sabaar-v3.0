@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:flutter/material.dart' show Color;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -20,7 +22,7 @@ class Notifier {
     if (kIsWeb) return; // reminders are phone-only
     try {
       tzdata.initializeTimeZones();
-      await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+      await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('ic_stat_sabaar')));
       _ready = true;
     } catch (e) {
       initError = '$e';
@@ -57,6 +59,8 @@ class Notifier {
         channelName,
         importance: Importance.high,
         priority: Priority.high,
+        icon: 'ic_stat_sabaar',
+        color: const Color(0xFF1F2E4D),
         styleInformation: BigTextStyleInformation(body),
       ),
     );
@@ -116,7 +120,7 @@ class Notifier {
   /// something that affects them changed - so taps and scrolling are never slowed down.
   static void sync(AppState s) {
     if (!_ready) return;
-    final sig = StringBuffer('${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}${s.notifInvoices}|');
+    final sig = StringBuffer('${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}${s.notifInvoices}${s.notifLate}|');
     for (final p in s.allProjects) {
       if (p.trashed) continue;
       for (final t in p.tasks) {
@@ -178,37 +182,20 @@ class Notifier {
       }
     }
 
-    // invoices: one reminder the morning after the due date
-    if (s.notifInvoices) {
-      final m = s.notifMorningMin;
-      var n = 0;
-      for (final inv in s.allInvoices) {
-        if (inv.quote || inv.paid || n >= 60) continue;
-        final p = s.project(inv.projectId);
-        if (p == null || p.trashed) continue;
-        final d = DateTime(inv.due.year, inv.due.month, inv.due.day + 1);
-        final at = DateTime(d.year, d.month, d.day, m ~/ 60, m % 60);
-        if (!at.isAfter(now)) continue;
-        final left = '${money(inv.balance)} ${inv.cur}';
-        await _at(3000 + (inv.id.hashCode & 0x7FFFF) % 90000, _z(d.year, d.month, d.day, m ~/ 60, m % 60),
-            ar ? 'فاتورة متأخرة ${inv.code}' : 'Invoice ${inv.code} is overdue',
-            '${p.name}  ·  ${ar ? 'المتبقي' : 'Balance'}: $left', 'daily_summary', ar ? 'الملخص اليومي' : 'Daily summary');
-        n++;
-      }
-    }
-
     final late = all.where((e) => !e.t.done && e.t.due.isBefore(today)).length;
     for (int k = 0; k < 14; k++) {
       final day = DateTime(today.year, today.month, today.day + k);
 
+      if (s.notifLate || s.notifInvoices) await _lateDigest(s, all, day, k, ar);
+
       if (s.notifMorning) {
         final due = all.where((e) => !e.t.done && _same(e.t.due, day)).toList();
-        if (due.isNotEmpty || late > 0) {
+        if (due.isNotEmpty || (late > 0 && !s.notifLate)) {
           final lines = <String>[
             for (final e in due.take(5)) '• ${e.t.name}${e.t.timeMin == null ? '' : '  ·  ${fmtTime(e.t.timeMin!)}'}',
           ];
           if (due.length > 5) lines.add(ar ? '+ ${due.length - 5} أخرى' : '+ ${due.length - 5} more');
-          if (late > 0) lines.add(ar ? 'متأخرة: $late' : 'Overdue: $late');
+          if (late > 0 && !s.notifLate) lines.add(ar ? 'متأخرة: $late' : 'Overdue: $late');
           final title = due.isEmpty
               ? (ar ? 'مهام متأخرة' : 'Overdue tasks')
               : (ar ? 'مهام اليوم (${due.length})' : 'Today: ${due.length} ${due.length == 1 ? 'task' : 'tasks'}');
@@ -243,5 +230,67 @@ class Notifier {
             ar ? 'الملخص اليومي' : 'Daily summary');
       }
     }
+  }
+
+  /// One notification each morning while tasks or invoices are past their due date.
+  static Future<void> _lateDigest(AppState s, List<({Project p, Task t})> all, DateTime day, int k, bool ar) async {
+    final tasks = s.notifLate ? all.where((e) => !e.t.done && e.t.due.isBefore(day)).toList() : <({Project p, Task t})>[];
+    final invs = <Invoice>[];
+    if (s.notifInvoices) {
+      for (final inv in s.allInvoices) {
+        final pr = s.project(inv.projectId);
+        if (pr == null || pr.trashed) continue;
+        if (inv.overdueOn(day)) invs.add(inv);
+      }
+    }
+    if (tasks.isEmpty && invs.isEmpty) return;
+    int ago(DateTime d) => day.difference(DateTime(d.year, d.month, d.day)).inDays;
+    String when(int n) => ar ? (n == 1 ? 'منذ يوم' : 'منذ $n أيام') : (n == 1 ? '1 day late' : '$n days late');
+    final lines = <String>[];
+    for (final e in tasks.take(4)) {
+      lines.add('• ${e.t.name}  ·  ${when(ago(e.t.due))}');
+    }
+    if (tasks.length > 4) lines.add(ar ? '+ ${tasks.length - 4} مهام أخرى' : '+ ${tasks.length - 4} more tasks');
+    for (final inv in invs.take(3)) {
+      final pr = s.project(inv.projectId);
+      lines.add('• ${inv.code}  ·  ${pr?.name ?? ''}  ·  ${money(inv.balance)} ${inv.cur}');
+    }
+    if (invs.length > 3) lines.add(ar ? '+ ${invs.length - 3} فواتير أخرى' : '+ ${invs.length - 3} more invoices');
+    final parts = <String>[
+      if (tasks.isNotEmpty) (ar ? '${tasks.length} مهام متأخرة' : '${tasks.length} late ${tasks.length == 1 ? 'task' : 'tasks'}'),
+      if (invs.isNotEmpty) (ar ? '${invs.length} فواتير متأخرة' : '${invs.length} overdue ${invs.length == 1 ? 'invoice' : 'invoices'}'),
+    ];
+    final title = parts.join('  ·  ');
+    final body = lines.join('\n');
+    final m = s.notifMorningMin;
+    final at = DateTime(day.year, day.month, day.day, m ~/ 60, m % 60);
+    final chName = ar ? 'المتأخرات' : 'Late items';
+    if (k == 0 && !at.isAfter(DateTime.now())) {
+      // today's time has passed: tell them now, once per day
+      try {
+        final sp = await SharedPreferences.getInstance();
+        final key = '${day.year}-${day.month}-${day.day}';
+        if (sp.getString('sabaar_late_shown') != key) {
+          await sp.setString('sabaar_late_shown', key);
+          await _p.show(
+            4000,
+            title,
+            body,
+            NotificationDetails(
+              android: AndroidNotificationDetails('late_items', chName,
+                  importance: Importance.high,
+                  priority: Priority.high,
+                  icon: 'ic_stat_sabaar',
+                  color: const Color(0xFF1F2E4D),
+                  styleInformation: BigTextStyleInformation(body)),
+            ),
+          );
+        }
+      } catch (e) {
+        lastError = '$e';
+      }
+      return;
+    }
+    await _at(4000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'late_items', chName);
   }
 }

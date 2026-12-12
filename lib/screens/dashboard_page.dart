@@ -136,7 +136,7 @@ class DashboardPage extends StatelessWidget {
         ),
         actions: const [SearchBtn(), MeBtn()],
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 8),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         child: SizedBox(

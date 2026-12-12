@@ -67,35 +67,30 @@ Future<void> showAvatarMenu(BuildContext context) {
                   alignment: AlignmentDirectional.topEnd,
                   child: Opacity(
                     opacity: a.value.clamp(0.0, 1.0).toDouble(),
-                    child: undark(ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                        child: Container(
-                          width: 188,
-                          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 7),
-                          decoration: BoxDecoration(
-                            color: const Color(0xE6232A36),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: Colors.white.withOpacity(0.08)),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (int i = 0; i < items.length; i++)
-                                  _Row(
-                                    item: items[i],
-                                    anim: a,
-                                    index: i,
-                                    onTap: () {
-                                      Navigator.of(ctx).pop();
-                                      nav.push(CupertinoPageRoute(builder: (_) => items[i].page()));
-                                    },
-                                  ),
-                              ],
-                            ),
+                    child: undark(SizedBox(
+                      width: 196,
+                      child: Glass(
+                        radius: 28,
+                        tint: const Color(0xFF1B2433),
+                        opacity: 0.46,
+                        blur: 26,
+                        padding: const EdgeInsets.all(7),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (int i = 0; i < items.length; i++)
+                                _Row(
+                                  item: items[i],
+                                  anim: a,
+                                  index: i,
+                                  onTap: () {
+                                    Navigator.of(ctx).pop();
+                                    nav.push(CupertinoPageRoute(builder: (_) => items[i].page()));
+                                  },
+                                ),
+                            ],
                           ),
                         ),
                       ),
@@ -146,13 +141,16 @@ class _RowState extends State<_Row> {
             duration: const Duration(milliseconds: 120),
             height: 38,
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(color: down ? C.teal.withOpacity(0.9) : Colors.transparent, borderRadius: BorderRadius.circular(17)),
+            decoration: BoxDecoration(color: down ? Colors.white.withOpacity(0.22) : Colors.transparent, borderRadius: BorderRadius.circular(19)),
             child: Row(
               children: [
                 Container(
                   width: 27,
                   height: 27,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(0.95), Colors.white.withOpacity(0.7)]),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Icon(widget.item.icon, size: 15, color: C.navy),
                 ),
                 const SizedBox(width: 10),

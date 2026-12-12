@@ -457,6 +457,7 @@ class AppState extends ChangeNotifier {
   int notifEveningMin = 20 * 60;
   bool notifTasks = true;
   bool notifInvoices = true;
+  bool notifLate = true;
   bool notifAsked = false;
   // appearance (global): 'light', 'dark' or 'auto' (dark between darkFromMin and darkToMin)
   String themeMode = 'light';
@@ -607,6 +608,7 @@ class AppState extends ChangeNotifier {
           'nem': notifEveningMin,
           'nt': notifTasks,
           'ni': notifInvoices,
+          'nl': notifLate,
           'vl': voiceLocale,
           've': voiceEngine,
           'na': notifAsked,
@@ -652,6 +654,7 @@ class AppState extends ChangeNotifier {
     notifEveningMin = (st['nem'] ?? 1200) as int;
     notifTasks = (st['nt'] ?? true) as bool;
     notifInvoices = (st['ni'] ?? true) as bool;
+    notifLate = (st['nl'] ?? true) as bool;
     voiceLocale = (st['vl'] ?? 'auto') as String;
     voiceEngine = (st['ve'] ?? 'whisper') as String;
     notifAsked = (st['na'] ?? false) as bool;
@@ -1208,14 +1211,15 @@ class AppState extends ChangeNotifier {
     await Notifier.requestPermission();
   }
 
-  void setNotif({bool? morning, int? morningMin, bool? evening, int? eveningMin, bool? tasks, bool? invoices}) {
+  void setNotif({bool? morning, int? morningMin, bool? evening, int? eveningMin, bool? tasks, bool? invoices, bool? late}) {
     if (morning != null) notifMorning = morning;
     if (morningMin != null) notifMorningMin = morningMin;
     if (evening != null) notifEvening = evening;
     if (eveningMin != null) notifEveningMin = eveningMin;
     if (tasks != null) notifTasks = tasks;
     if (invoices != null) notifInvoices = invoices;
-    if (morning == true || evening == true || tasks == true || invoices == true) Notifier.requestPermission();
+    if (late != null) notifLate = late;
+    if (morning == true || evening == true || tasks == true || invoices == true || late == true) Notifier.requestPermission();
     notifyListeners();
   }
 
