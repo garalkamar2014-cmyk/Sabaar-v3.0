@@ -713,7 +713,7 @@ class _EmptyStateState extends State<EmptyState> with SingleTickerProviderStateM
 /// A frosted, refracting-looking pane in the style of the new iOS "liquid glass":
 /// blurred and slightly saturated backdrop, a soft tint, a bright specular rim
 /// that fades around the edge, and a thin inner highlight.
-class Glass extends StatelessWidget {
+class LiquidGlass extends StatelessWidget {
   final Widget? child;
   final double radius;
   final Color tint;
@@ -723,7 +723,7 @@ class Glass extends StatelessWidget {
   final double? width;
   final double? height;
   final EdgeInsetsGeometry? padding;
-  const Glass({
+  const LiquidGlass({
     super.key,
     this.child,
     this.radius = 28,

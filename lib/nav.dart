@@ -154,7 +154,7 @@ class _NavLayerState extends State<NavLayer> {
         curve: Curves.easeOutCubic,
         width: _barW,
         height: _h,
-        child: Glass(
+        child: LiquidGlass(
           radius: _h / 2,
           opacity: 0.20,
           padding: const EdgeInsets.all(_pad),
@@ -175,7 +175,7 @@ class _NavLayerState extends State<NavLayer> {
           tick();
           setState(() => open = !open);
         },
-        child: Glass(
+        child: LiquidGlass(
           width: _h,
           height: _h,
           radius: _h / 2,
@@ -243,7 +243,7 @@ class _NavLayerState extends State<NavLayer> {
                 children: [
                   Text(m.label, textAlign: TextAlign.right, style: inter(16, w: FontWeight.w800, color: Colors.white, h: 1.12)),
                   const SizedBox(width: 14),
-                  Glass(
+                  LiquidGlass(
                     width: 56,
                     height: 56,
                     radius: 20,

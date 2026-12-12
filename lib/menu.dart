@@ -69,7 +69,7 @@ Future<void> showAvatarMenu(BuildContext context) {
                     opacity: a.value.clamp(0.0, 1.0).toDouble(),
                     child: undark(SizedBox(
                       width: 196,
-                      child: Glass(
+                      child: LiquidGlass(
                         radius: 28,
                         tint: const Color(0xFF1B2433),
                         opacity: 0.46,
