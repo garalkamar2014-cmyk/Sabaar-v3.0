@@ -100,7 +100,8 @@ class BotHead extends StatefulWidget {
   final bool halo;
   final BotController? controller;
   final double Function()? talkOf; // mouth movement 0..1
-  const BotHead({super.key, required this.size, this.mood = BotMood.idle, this.look = Offset.zero, this.dragging = false, this.walking = false, this.halo = false, this.controller, this.talkOf});
+  final String? Function()? timerOf; // running timer text, shown on the screen
+  const BotHead({super.key, this.timerOf, required this.size, this.mood = BotMood.idle, this.look = Offset.zero, this.dragging = false, this.walking = false, this.halo = false, this.controller, this.talkOf});
   @override
   State<BotHead> createState() => _BotHeadState();
 }
@@ -166,6 +167,7 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
             walking: w.walking,
             halo: w.halo,
             talkOf: w.talkOf,
+            timerOf: w.timerOf,
             state: this,
           ),
         ),
@@ -182,8 +184,9 @@ class _BotPainter extends CustomPainter {
   final Offset look;
   final bool dragging, walking, halo;
   final double Function()? talkOf;
+  final String? Function()? timerOf;
   final _BotHeadState state;
-  _BotPainter({required this.clock, required this.mood, required this.look, required this.dragging, required this.walking, required this.halo, required this.talkOf, required this.state}) : super(repaint: clock);
+  _BotPainter({required this.clock, required this.mood, required this.look, required this.dragging, required this.walking, required this.halo, required this.talkOf, required this.timerOf, required this.state}) : super(repaint: clock);
 
   Color _lt(Color c, double a) => Color.lerp(c, Colors.white, a)!;
   Color _dk(Color c, double a) => Color.lerp(c, Colors.black, a)!;
@@ -258,7 +261,7 @@ class _BotPainter extends CustomPainter {
         final m = Float64List.fromList([h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]]);
         canvas.save();
         canvas.transform(m);
-        canvas.clipRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(20, 28, 60, 40), const Radius.circular(15)));
+        canvas.clipRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(20, 28, 60, 40), const Radius.circular(16)));
         if (fade < 1) canvas.saveLayer(null, Paint()..color = Colors.white.withOpacity(fade));
         final lp = Paint()..color = Colors.white.withOpacity(0.03)..strokeWidth = 0.6;
         for (double y = 27; y < 70; y += 2.6) {
@@ -350,6 +353,19 @@ class _BotPainter extends CustomPainter {
         canvas.drawOval(Rect.fromCenter(center: Offset(75, 34 + (t * 14 % 14)), width: 3.4, height: 5), Paint()..color = const Color(0xFF9BE3F2));
         break;
       case BotMood.focused:
+        final tt = timerOf?.call();
+        if (tt != null) {
+          // the running timer, shown on the screen with small focused eyes above it
+          for (final cx in [exL, exR]) {
+            canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, 37 + lookY * 0.5), width: 11, height: 4.6 * blink + 0.8), const Radius.circular(2.4)), fill);
+          }
+          final tp = TextPainter(
+            text: TextSpan(text: tt, style: TextStyle(color: glow, fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: 0.4, fontFeatures: const [FontFeature.tabularFigures()], shadows: [Shadow(color: glow.withOpacity(0.55), blurRadius: 6)])),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          tp.paint(canvas, Offset(50 + lookX * 0.4 - tp.width / 2, 56 - tp.height / 2));
+          break;
+        }
         for (final cx in [exL, exR]) {
           canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, ey), width: 13, height: 6 * blink + 1), const Radius.circular(3)), fill);
         }

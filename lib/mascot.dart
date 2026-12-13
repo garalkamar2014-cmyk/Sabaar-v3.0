@@ -202,6 +202,15 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     });
   }
 
+  String? _timerText() {
+    final r = _s?.runningTimer;
+    if (r == null) return null;
+    final sec = r.t.elapsedMs ~/ 1000;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final h = sec ~/ 3600, m = (sec % 3600) ~/ 60, s = sec % 60;
+    return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+  }
+
   void _tip() {
     final s = _s;
     if (s == null) return;
@@ -418,7 +427,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
               scale: dragging ? 1.12 : 1,
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,
-              child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: walking, controller: ctrl)),
+              child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: walking, controller: ctrl, timerOf: _timerText)),
             ),
           ),
         ),
