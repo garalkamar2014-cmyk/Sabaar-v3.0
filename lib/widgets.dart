@@ -106,7 +106,11 @@ class AppBackground extends StatelessWidget {
     return Stack(
       children: [
         const Positioned.fill(child: ColoredBox(color: C.bg)),
-        Positioned.fill(
+        Positioned(
+          left: -3,
+          right: -3,
+          top: -3,
+          bottom: -3,
           child: ValueListenableBuilder<int>(
             valueListenable: kWallpaper,
             builder: (_, n, __) {

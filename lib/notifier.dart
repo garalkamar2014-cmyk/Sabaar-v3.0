@@ -7,6 +7,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'models.dart';
 import 'theme.dart' show kLang, fmtTime, money;
+import 'l10n.dart' show arCount;
 
 /// Local (on-device) reminders: no server needed.
 /// Everything is re-scheduled whenever the data changes, so the texts stay current.
@@ -124,7 +125,7 @@ class Notifier {
     for (final p in s.allProjects) {
       if (p.trashed) continue;
       for (final t in p.tasks) {
-        sig.write('${t.id},${t.name},${p.name},${t.done},${t.due.millisecondsSinceEpoch},${t.timeMin},${t.doneAt?.day};');
+        sig.write('${t.id},${t.name},${p.name},${t.done},${t.due.millisecondsSinceEpoch},${t.timeMin},${t.doneAt?.day},${t.timerStart?.millisecondsSinceEpoch};');
       }
     }
     for (final i in s.allInvoices) {
@@ -167,6 +168,25 @@ class Notifier {
       for (final t in p.tasks) {
         all.add((p: p, t: t));
       }
+    }
+
+    // a running task timer: remind every hour that it is still counting
+    for (final e in all) {
+      final st = e.t.timerStart;
+      if (st == null) continue;
+      for (int k = 1; k <= 24; k++) {
+        final at = st.add(Duration(hours: k));
+        final base = '${e.t.name}  ·  ${e.p.name}';
+        await _at(
+          5000 + k,
+          _z(at.year, at.month, at.day, at.hour, at.minute),
+          ar ? 'المؤقت يعمل' : 'Timer is running',
+          ar ? '$base\nمضى ${arCount(k, 'ساعة', 'ساعتان', 'ساعات', 'ساعة')} على بدء العمل. أنهِ المؤقت عند الانتهاء.' : '$base\n$k ${k == 1 ? 'hour' : 'hours'} counted so far. Finish the timer when you stop.',
+          'task_timer',
+          ar ? 'مؤقت المهام' : 'Task timer',
+        );
+      }
+      break;
     }
 
     // reminders set on single tasks
@@ -212,10 +232,10 @@ class Notifier {
           final done = all.where((e) => e.t.done && e.t.doneAt != null && _same(e.t.doneAt!, today)).toList();
           final left = all.where((e) => !e.t.done && !e.t.due.isAfter(today)).length;
           if (done.isEmpty && left == 0) {
-            body = ar ? 'لا مهام مجدولة اليوم. مساء سعيد!' : 'Nothing planned today. Enjoy your evening!';
+            body = ar ? 'لا توجد مهام مجدولة اليوم. مساءً سعيداً!' : 'Nothing planned today. Enjoy your evening!';
           } else {
             final lines = <String>[
-              ar ? 'تم إنجاز: ${done.length}' : 'Done: ${done.length}',
+              ar ? 'المنجز: ${done.length}' : 'Done: ${done.length}',
               for (final e in done.take(4)) '✓ ${e.t.name}',
               if (done.length > 4) (ar ? '+ ${done.length - 4} أخرى' : '+ ${done.length - 4} more'),
               ar ? 'المتبقي: $left' : 'Left: $left',
@@ -245,20 +265,20 @@ class Notifier {
     }
     if (tasks.isEmpty && invs.isEmpty) return;
     int ago(DateTime d) => day.difference(DateTime(d.year, d.month, d.day)).inDays;
-    String when(int n) => ar ? (n == 1 ? 'منذ يوم' : 'منذ $n أيام') : (n == 1 ? '1 day late' : '$n days late');
+    String when(int n) => ar ? 'منذ ${arCount(n, 'يوم', 'يومين', 'أيام', 'يوماً')}' : (n == 1 ? '1 day late' : '$n days late');
     final lines = <String>[];
     for (final e in tasks.take(4)) {
       lines.add('• ${e.t.name}  ·  ${when(ago(e.t.due))}');
     }
-    if (tasks.length > 4) lines.add(ar ? '+ ${tasks.length - 4} مهام أخرى' : '+ ${tasks.length - 4} more tasks');
+    if (tasks.length > 4) lines.add(ar ? '+ ${arCount(tasks.length - 4, 'مهمة أخرى', 'مهمتان أخريان', 'مهام أخرى', 'مهمة أخرى')}' : '+ ${tasks.length - 4} more tasks');
     for (final inv in invs.take(3)) {
       final pr = s.project(inv.projectId);
       lines.add('• ${inv.code}  ·  ${pr?.name ?? ''}  ·  ${money(inv.balance)} ${inv.cur}');
     }
-    if (invs.length > 3) lines.add(ar ? '+ ${invs.length - 3} فواتير أخرى' : '+ ${invs.length - 3} more invoices');
+    if (invs.length > 3) lines.add(ar ? '+ ${arCount(invs.length - 3, 'فاتورة أخرى', 'فاتورتان أخريان', 'فواتير أخرى', 'فاتورة أخرى')}' : '+ ${invs.length - 3} more invoices');
     final parts = <String>[
-      if (tasks.isNotEmpty) (ar ? '${tasks.length} مهام متأخرة' : '${tasks.length} late ${tasks.length == 1 ? 'task' : 'tasks'}'),
-      if (invs.isNotEmpty) (ar ? '${invs.length} فواتير متأخرة' : '${invs.length} overdue ${invs.length == 1 ? 'invoice' : 'invoices'}'),
+      if (tasks.isNotEmpty) (ar ? arCount(tasks.length, 'مهمة متأخرة واحدة', 'مهمتان متأخرتان', 'مهام متأخرة', 'مهمة متأخرة') : '${tasks.length} late ${tasks.length == 1 ? 'task' : 'tasks'}'),
+      if (invs.isNotEmpty) (ar ? arCount(invs.length, 'فاتورة متأخرة واحدة', 'فاتورتان متأخرتان', 'فواتير متأخرة', 'فاتورة متأخرة') : '${invs.length} overdue ${invs.length == 1 ? 'invoice' : 'invoices'}'),
     ];
     final title = parts.join('  ·  ');
     final body = lines.join('\n');

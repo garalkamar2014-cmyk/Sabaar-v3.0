@@ -223,16 +223,6 @@ class SettingsPage extends StatelessWidget {
           sub: 'Every morning while an invoice is past its due date',
           trailing: MiniSwitch(value: s.notifInvoices, onChanged: (v) => s.setNotif(invoices: v)),
         ),
-        SettingRow(
-          title: 'Test notification',
-          sub: 'Sends one now and one in a minute',
-          trailing: Icon(Icons.notifications_active_rounded, size: 18, color: C.navy),
-          onTap: () async {
-            final msg = await Notifier.test();
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 14), content: Text(msg)));
-          },
-        ),
         sectionLabel('DATA'),
         SettingRow(
           title: 'Empty this space',

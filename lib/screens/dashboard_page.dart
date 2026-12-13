@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:provider/provider.dart';
 import '../cards.dart';
 import '../menu.dart';
+import '../mascot.dart';
 import 'search_page.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -216,6 +217,9 @@ class DashboardPage extends StatelessWidget {
       ));
     }
 
-    return ListView(padding: const EdgeInsets.only(bottom: 170), children: children);
+    return Stack(children: [
+      ListView(padding: const EdgeInsets.only(bottom: 170), children: children),
+      const Positioned.fill(child: FloatingMascot()),
+    ]);
   }
 }

@@ -103,6 +103,15 @@ class ProjectScreen extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
+                                if (p.hrOn && t.elapsedMs > 0) ...[
+                                  Pill(
+                                    '${t.running ? '● ' : ''}${(t.elapsedMs ~/ 3600000)}h ${((t.elapsedMs ~/ 60000) % 60).toString().padLeft(2, '0')}m',
+                                    bg: t.running ? C.limeBright : C.tealSoft,
+                                    fg: C.navy,
+                                    size: 9,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
                                 Pill(dPill(t.due), bg: const Color(0xFF7FD6C2), fg: C.navy, size: 9),
                               ]),
                             ),
@@ -135,7 +144,7 @@ class ProjectScreen extends StatelessWidget {
     final Pill status = switch (p.status) {
       PStatus.active => Pill('ACTIVE', bg: C.tealSoft, fg: C.navy, size: 11, hPad: 15),
       PStatus.hold => Pill('ON HOLD', bg: C.lime, fg: C.navy, size: 11, hPad: 15),
-      PStatus.done => Pill('DONE', bg: C.navy, fg: Colors.white, size: 11, hPad: 15),
+      PStatus.done => Pill('COMPLETED', bg: C.navy, fg: Colors.white, size: 11, hPad: 15),
     };
 
     return Scaffold(
@@ -193,22 +202,55 @@ class ProjectScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => showRetainerPopup(context, p.id),
-                  child: Container(
-                    margin: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 11, 12, 11),
-                    decoration: cardDeco(18),
-                    child: Row(children: [
-                      Expanded(child: Text('MONTHLY RETAINER', style: inter(10.5, w: FontWeight.w700, color: C.ink))),
-                      Pill(
-                        p.retOn ? '${money(p.retAmount)} ${p.retCurrency} / MONTH' : 'OFF',
-                        bg: p.retOn ? C.lime : C.tealSoft,
-                        fg: C.ink,
-                        size: 9,
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
+                  child: Row(children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => showRetainerPopup(context, p.id),
+                        child: Container(
+                          padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 12, 11),
+                          decoration: cardDeco(18),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('MONTHLY RETAINER', maxLines: 1, style: inter(9.5, w: FontWeight.w700, color: C.ink)),
+                            const SizedBox(height: 7),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Pill(
+                                p.retOn ? '${money(p.retAmount)} ${p.retCurrency} / MONTH' : 'OFF',
+                                bg: p.retOn ? C.lime : C.tealSoft,
+                                fg: C.ink,
+                                size: 9,
+                              ),
+                            ),
+                          ]),
+                        ),
                       ),
-                    ]),
-                  ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => showHourlyPopup(context, p.id),
+                        child: Container(
+                          padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 12, 11),
+                          decoration: cardDeco(18),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('HOURLY RATE', maxLines: 1, style: inter(9.5, w: FontWeight.w700, color: C.ink)),
+                            const SizedBox(height: 7),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Pill(
+                                p.hrOn ? '${money(p.hrRate)} ${p.hrCurrency} / H' : 'OFF',
+                                bg: p.hrOn ? C.lime : C.tealSoft,
+                                fg: C.ink,
+                                size: 9,
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ]),
                 ),
                 _divider(),
                 _section('TASKS'),

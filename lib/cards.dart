@@ -23,7 +23,7 @@ class ProjectCard extends StatelessWidget {
     final Pill status = switch (p.status) {
       PStatus.active => Pill('ACTIVE', bg: C.tealSoft, fg: C.ink),
       PStatus.hold => Pill('ON HOLD', bg: C.lime, fg: C.ink),
-      PStatus.done => Pill('DONE', bg: C.navy, fg: Colors.white),
+      PStatus.done => Pill('COMPLETED', bg: C.navy, fg: Colors.white),
     };
 
     return Pressable(

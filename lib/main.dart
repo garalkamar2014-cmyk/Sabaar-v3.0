@@ -13,6 +13,9 @@ Future<void> main() async {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
     systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
     systemNavigationBarIconBrightness: Brightness.dark,
   ));
   await Notifier.init();
@@ -45,6 +48,9 @@ class SabaarApp extends StatelessWidget {
               statusBarColor: Colors.transparent,
               statusBarIconBrightness: icons,
               systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarDividerColor: Colors.transparent,
+              systemNavigationBarContrastEnforced: false,
+              systemStatusBarContrastEnforced: false,
               systemNavigationBarIconBrightness: icons,
             ),
             child: w,

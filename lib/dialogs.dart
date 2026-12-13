@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute, CupertinoTheme, CupertinoThemeData, CupertinoTextThemeData, CupertinoDatePicker, CupertinoDatePickerMode;
 import 'dart:ui';
 import 'package:flutter/material.dart' hide Text;
@@ -694,6 +695,10 @@ class _TaskPanelState extends State<_TaskPanel> {
             ),
           ),
         ]),
+        if (p.hrOn) ...[
+          const SizedBox(height: 16),
+          TaskTimerBox(project: p, task: t),
+        ],
         const SizedBox(height: 16),
         _label('Description'),
         const SizedBox(height: 6),
@@ -1434,7 +1439,7 @@ class _RetainerPanel extends StatelessWidget {
         ]),
         const SizedBox(height: 14),
         const SizedBox(height: 18),
-        PBtn('DONE', () => Navigator.pop(context), primary: true),
+        PBtn('CLOSE', () => Navigator.pop(context), primary: true),
       ],
     );
   }
@@ -1479,4 +1484,161 @@ Future<int?> pickTime(BuildContext context, int initial, {bool allowClear = fals
       ],
     ),
   );
+}
+
+
+// ───────────────────────── Hourly rate ─────────────────────────
+Future<void> showHourlyPopup(BuildContext context, String projectId) =>
+    showPopup<void>(context, (ctx) => _HourlyPanel(projectId: projectId));
+
+class _HourlyPanel extends StatelessWidget {
+  final String projectId;
+  const _HourlyPanel({required this.projectId});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final p = s.project(projectId);
+    if (p == null) return const SizedBox(height: 40);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('HOURLY RATE', style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 6),
+        Text('Start and finish a timer on each task. Its price becomes the hours worked times your hourly rate.', style: inter(10.5, color: C.muted)),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: _label('Hourly billing')),
+          GestureDetector(
+            onTap: () => s.setHourlyOn(p, !p.hrOn),
+            child: Pill(p.hrOn ? 'ON' : 'OFF', bg: p.hrOn ? C.lime : C.popupCell, fg: C.navy, size: 10, hPad: 18),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        _label('Rate per hour'),
+        const SizedBox(height: 6),
+        Row(children: [
+          GestureDetector(
+            onTap: () async {
+              final r = await showPopup<String>(
+                context,
+                (ctx) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('CURRENCY', style: inter(24, w: FontWeight.w300)),
+                    const SizedBox(height: 14),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final c in kCurrencies)
+                        GestureDetector(
+                          onTap: () => Navigator.pop(ctx, c),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                            decoration: BoxDecoration(color: c == p.hrCurrency ? C.teal : C.popupCell, borderRadius: BorderRadius.circular(14)),
+                            child: Text(c, style: inter(12, w: FontWeight.w700, color: C.popupInk)),
+                          ),
+                        ),
+                    ]),
+                  ],
+                ),
+              );
+              if (r != null) {
+                p.hrCur = r == kCurrency ? '' : r;
+                s.touch();
+              }
+            },
+            child: Pill(p.hrCurrency, bg: C.tealDeep, fg: C.navy, size: 10),
+          ),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: () async {
+              final r = await promptText(context, title: 'RATE PER HOUR', initial: p.hrRate == 0 ? '' : p.hrRate.toStringAsFixed(0), keyboard: TextInputType.number);
+              if (r != null) {
+                p.hrRate = double.tryParse(r.replaceAll(',', '')) ?? p.hrRate;
+                for (final t in p.tasks) {
+                  if (!t.invoiced) s.applyHourly(p, t);
+                }
+                s.touch();
+              }
+            },
+            child: Pill('${money(p.hrRate)} / H', bg: C.limeBright, fg: C.navy, size: 10),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        PBtn('CLOSE', () => Navigator.pop(context), primary: true),
+      ],
+    );
+  }
+}
+
+String fmtClock(int ms) {
+  final s = ms ~/ 1000;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(s ~/ 3600)}:${two((s % 3600) ~/ 60)}:${two(s % 60)}';
+}
+
+/// Start / finish a timer on a task; shows the running clock and the price so far.
+class TaskTimerBox extends StatefulWidget {
+  final Project project;
+  final Task task;
+  const TaskTimerBox({super.key, required this.project, required this.task});
+  @override
+  State<TaskTimerBox> createState() => _TaskTimerBoxState();
+}
+
+class _TaskTimerBoxState extends State<TaskTimerBox> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.task.running) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final p = widget.project;
+    final t = widget.task;
+    final ms = t.elapsedMs;
+    final price = p.hrRate * ms / 3600000;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 12, 12),
+      decoration: BoxDecoration(color: t.running ? C.limeBright : C.popupCell, borderRadius: BorderRadius.circular(20)),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t.running ? 'COUNTING TIME' : 'TIME SPENT', style: inter(9, w: FontWeight.w700, color: C.navy)),
+            const SizedBox(height: 2),
+            Directionality(textDirection: TextDirection.ltr, child: Text(fmtClock(ms), style: inter(26, w: FontWeight.w300, color: C.navy))),
+            if (p.hrRate > 0) Text('≈ ${money(price)} ${p.hrCurrency}', style: inter(10.5, w: FontWeight.w600, color: C.navy)),
+          ]),
+        ),
+        GestureDetector(
+          onTap: () {
+            if (t.running) {
+              s.finishTimer(p, t);
+            } else {
+              s.startTimer(p, t);
+            }
+            setState(() {});
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+            decoration: BoxDecoration(color: t.running ? C.navy : C.teal, borderRadius: BorderRadius.circular(16)),
+            child: Text(t.running ? 'FINISH' : (ms > 0 ? 'RESUME' : 'START'), style: inter(11, w: FontWeight.w800, color: t.running ? Colors.white : C.navy)),
+          ),
+        ),
+      ]),
+    );
+  }
 }

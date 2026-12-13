@@ -37,6 +37,10 @@ class Task {
   DateTime? doneAt;
   String repeat; // '' | 'daily' | 'weekly' | 'monthly'
   bool spawned; // the next repeat was already created
+  int spentMs; // time already counted (hourly projects)
+  DateTime? timerStart; // set while the timer is running
+  bool get running => timerStart != null;
+  int get elapsedMs => spentMs + (timerStart == null ? 0 : DateTime.now().difference(timerStart!).inMilliseconds);
   String get cur => currency.isEmpty ? kCurrency : currency;
   Task({
     required this.id,
@@ -53,11 +57,15 @@ class Task {
     this.doneAt,
     this.repeat = '',
     this.spawned = false,
+    this.spentMs = 0,
+    this.timerStart,
   });
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
+        'spent': spentMs,
+        'tstart': timerStart?.millisecondsSinceEpoch,
         'cur': currency,
         'extra': extra,
         'tm': timeMin,
@@ -87,6 +95,8 @@ class Task {
         doneAt: j['doneAt'] == null ? null : _dt(j['doneAt']),
         repeat: (j['rep'] ?? '') as String,
         spawned: (j['sp'] ?? false) as bool,
+        spentMs: ((j['spent'] ?? 0) as num).toInt(),
+        timerStart: j['tstart'] == null ? null : _dt(j['tstart']),
       );
 }
 
@@ -259,6 +269,10 @@ class Project {
   DateTime? retStart;
   DateTime? retEnd;
   String retLast; // 'yyyy-mm' of the last month a task was added for
+  bool hrOn; // hourly billing: tasks are timed and priced by the hour
+  double hrRate;
+  String hrCur; // '' = the space currency
+  String get hrCurrency => hrCur.isEmpty ? kCurrency : hrCur;
   String get retCurrency => retCur.isEmpty ? kCurrency : retCur;
   Project({
     required this.id,
@@ -280,6 +294,9 @@ class Project {
     this.retStart,
     this.retEnd,
     this.retLast = '',
+    this.hrOn = false,
+    this.hrRate = 0,
+    this.hrCur = '',
   })  : notes = notes ?? [],
         tasks = tasks ?? [];
 
@@ -316,6 +333,9 @@ class Project {
         'retStart': retStart?.millisecondsSinceEpoch,
         'retEnd': retEnd?.millisecondsSinceEpoch,
         'retLast': retLast,
+        'hrOn': hrOn,
+        'hrRate': hrRate,
+        'hrCur': hrCur,
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -338,6 +358,9 @@ class Project {
         retStart: j['retStart'] == null ? null : _dt(j['retStart']),
         retEnd: j['retEnd'] == null ? null : _dt(j['retEnd']),
         retLast: (j['retLast'] ?? '') as String,
+        hrOn: (j['hrOn'] ?? false) as bool,
+        hrRate: ((j['hrRate'] ?? 0) as num).toDouble(),
+        hrCur: (j['hrCur'] ?? '') as String,
       );
 }
 
@@ -900,6 +923,53 @@ class AppState extends ChangeNotifier {
     return left < 0 ? 0 : left;
   }
 
+  // ---------- hourly billing and task timers ----------
+  void setHourlyOn(Project p, bool on) {
+    p.hrOn = on;
+    notifyListeners();
+  }
+
+  ({Project p, Task t})? get runningTimer {
+    for (final p in allProjects) {
+      if (p.trashed) continue;
+      for (final t in p.tasks) {
+        if (t.running) return (p: p, t: t);
+      }
+    }
+    return null;
+  }
+
+  /// Counts the time of [t]. Only one timer runs at a time: starting another stops the first.
+  void startTimer(Project p, Task t) {
+    final cur = runningTimer;
+    if (cur != null && cur.t != t) finishTimer(cur.p, cur.t);
+    t.timerStart ??= DateTime.now();
+    notifyListeners();
+  }
+
+  /// Stops the timer and prices the task by the hour when the project is billed hourly.
+  void finishTimer(Project p, Task t) {
+    final st = t.timerStart;
+    if (st == null) return;
+    t.spentMs += DateTime.now().difference(st).inMilliseconds;
+    t.timerStart = null;
+    applyHourly(p, t);
+    notifyListeners();
+  }
+
+  void applyHourly(Project p, Task t) {
+    if (!p.hrOn || p.hrRate <= 0 || t.spentMs <= 0) return;
+    t.price = double.parse((t.spentMs / 3600000 * p.hrRate).toStringAsFixed(2));
+    t.currency = p.hrCur;
+    if (p.retOn) t.extra = true;
+  }
+
+  void resetTimer(Project p, Task t) {
+    t.timerStart = null;
+    t.spentMs = 0;
+    notifyListeners();
+  }
+
   // ---------- monthly retainers ----------
   static String _ym(int y, int m) => '$y-${m.toString().padLeft(2, '0')}';
 
@@ -956,6 +1026,7 @@ class AppState extends ChangeNotifier {
 
   void toggleTask(Project p, Task t) {
     t.done = !t.done;
+    if (t.done && t.running) finishTimer(p, t);
     t.doneAt = t.done ? DateTime.now() : null;
     if (t.done && t.repeat.isNotEmpty && !t.spawned) {
       t.spawned = true;
@@ -1061,7 +1132,9 @@ class AppState extends ChangeNotifier {
     if (t.invoiced && !inv.quote) return;
     if (inv.lines.isEmpty) inv.currency = t.currency;
     if (!inv.quote) t.invoiced = true;
-    inv.lines.add(Line(t.name.toUpperCase(), 1, priceIn(t, inv), taskId: t.id));
+    final hrs = t.spentMs / 3600000;
+    final label = hrs > 0 ? '${t.name.toUpperCase()}  ·  ${hrs.toStringAsFixed(2)} H' : t.name.toUpperCase();
+    inv.lines.add(Line(label, 1, priceIn(t, inv), taskId: t.id));
     notifyListeners();
   }
 
