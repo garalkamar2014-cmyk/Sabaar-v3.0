@@ -496,6 +496,10 @@ const Map<String, String> _ar = {
   'OTHER': 'أخرى',
   'NO PROJECT': 'بدون مشروع',
   // mascot
+  'Tap me to talk': 'اضغط عليّ لنتحدث',
+  'Drag me anywhere': 'اسحبني إلى أي مكان',
+  'Long-press to see me dance': 'اضغط مطولاً لأرقص',
+  'Throw me across the screen!': 'ارمِني عبر الشاشة!',
   'Nice work!': 'عمل رائع!',
   'Payment received!': 'تم استلام الدفعة!',
   'New project!': 'مشروع جديد!',
@@ -520,6 +524,8 @@ const Map<String, String> _ar = {
 };
 
 const Map<String, String> _arTemplates = {
+  'Tasks due today: {}': 'مهام اليوم: {}',
+  'Late invoices: {}': 'فواتير متأخرة: {}',
   'Good morning {}': 'صباح الخير {}',
   'Good afternoon {}': 'مساء الخير {}',
   'Good evening {}': 'مساء الخير {}',

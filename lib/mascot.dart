@@ -45,6 +45,12 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
   final List<double> shakes = [];
   DateTime nextStroll = DateTime.now().add(const Duration(seconds: 30));
   bool yawned = false;
+  AppState? _s;
+  bool _hasLate = false;
+  DateTime nextAuto = DateTime.now().add(const Duration(seconds: 14));
+  DateTime nextTip = DateTime.now().add(const Duration(seconds: 50));
+  DateTime nextWorry = DateTime.now().add(const Duration(seconds: 20));
+  int tipIx = 0;
 
   // what happened in the app last time (to notice changes)
   int? sDone, sTasks, sPays, sProjects;
@@ -127,8 +133,24 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
       ctrl.play(BotAction.yawn);
     }
     final asleep = idleFor.inSeconds >= 90;
+    final now = DateTime.now();
+    if (!asleep && !dragging && !walking && temp == null && bubble == null) {
+      // things it does on its own
+      if (now.isAfter(nextAuto)) {
+        const acts = [BotAction.giggle, BotAction.wave, BotAction.dance, BotAction.spin, BotAction.wave, BotAction.giggle, BotAction.celebrate];
+        ctrl.play(acts[rnd.nextInt(acts.length)]);
+        nextAuto = now.add(Duration(seconds: 12 + rnd.nextInt(14)));
+      } else if (now.isAfter(nextTip)) {
+        _tip();
+        nextTip = now.add(Duration(seconds: 45 + rnd.nextInt(40)));
+      } else if (_hasLate && now.isAfter(nextWorry)) {
+        _react(BotMood.worried, ms: 4200);
+        _say('Some work is late');
+        nextWorry = now.add(Duration(seconds: 140 + rnd.nextInt(80)));
+      }
+    }
     // stroll to another spot when it has been quiet for a while
-    if (!dragging && !walking && !asleep && idleFor.inSeconds >= 25 && DateTime.now().isAfter(nextStroll)) {
+    if (!dragging && !walking && !asleep && idleFor.inSeconds >= 12 && DateTime.now().isAfter(nextStroll)) {
       _stroll();
     }
     if (changed || asleep != _asleep) {
@@ -150,7 +172,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
       fx = nfx;
       fy = nfy;
     });
-    nextStroll = DateTime.now().add(Duration(seconds: 25 + rnd.nextInt(30)));
+    nextStroll = DateTime.now().add(Duration(seconds: 18 + rnd.nextInt(22)));
     Timer(Duration(milliseconds: ms + 80), () {
       if (!mounted) return;
       setState(() {
@@ -178,6 +200,24 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     tempTimer = Timer(Duration(milliseconds: ms), () {
       if (mounted) setState(() => temp = null);
     });
+  }
+
+  void _tip() {
+    final s = _s;
+    if (s == null) return;
+    final todays = s.projects.expand((p) => p.tasks).where((t) => !t.done && dayOf(t.due) == s.today).length;
+    final lateInv = s.overdue.length;
+    final tips = <String>[
+      'Tap me to talk',
+      'Drag me anywhere',
+      'Long-press to see me dance',
+      if (todays > 0) 'Tasks due today: $todays',
+      if (lateInv > 0) 'Late invoices: $lateInv',
+      'Throw me across the screen!',
+    ];
+    final tip = tips[tipIx++ % tips.length];
+    ctrl.play(tip.startsWith('Late') ? BotAction.none : BotAction.wave);
+    _say(tip, seconds: 5);
   }
 
   void _noticeApp(AppState s) {
@@ -227,8 +267,6 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     if (_asleep) return BotMood.sleepy;
     if (s.runningTimer != null) return BotMood.focused;
     final h = DateTime.now().hour;
-    final late = s.overdue.isNotEmpty || s.projects.any((p) => p.tasks.any((t) => !t.done && dayOf(t.due).isBefore(s.today)));
-    if (late) return BotMood.worried;
     final todays = s.projects.expand((p) => p.tasks).where((t) => dayOf(t.due) == s.today).toList();
     if (todays.isNotEmpty && todays.every((t) => t.done)) return BotMood.happy;
     if (h >= 23 || h < 6) return BotMood.sleepy;
@@ -290,6 +328,8 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
       _noticeApp(s);
       _greet(s);
     });
+    _s = s;
+    _hasLate = s.overdue.isNotEmpty || s.projects.any((p) => p.tasks.any((t) => !t.done && dayOf(t.due).isBefore(s.today)));
     final base = _moodFor(s);
     final mood = dragging ? BotMood.surprised : (temp ?? base);
     final mq = MediaQuery.of(context);

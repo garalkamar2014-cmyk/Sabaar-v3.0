@@ -1,11 +1,15 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'bot_frames.dart';
 import 'theme.dart';
 
 enum BotMood { idle, happy, worried, focused, sleepy, surprised, listening, love, dizzy }
 
-enum BotAction { none, dance, celebrate, spin, yawn, giggle }
+enum BotAction { none, dance, celebrate, spin, yawn, giggle, wave }
 
 /// Lets other widgets make the bot do something ("play it once").
 class BotController {
@@ -40,12 +44,48 @@ class BotBrain extends ChangeNotifier {
   }
 }
 
+/// The pre-rendered 3D views of the assistant.
+class BotAssets {
+  static final Map<String, ui.Image> images = {};
+  static Future<void>? _loading;
+  static Future<void> load() => _loading ??= _doLoad();
+
+  static Future<void> _doLoad() async {
+    for (final f in kBotFrames) {
+      try {
+        final data = await rootBundle.load(f.asset);
+        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+        images[f.asset] = (await codec.getNextFrame()).image;
+      } catch (_) {}
+    }
+  }
+
+  static BotFrame? pick(double yawDeg, bool up) {
+    var y = yawDeg % 360;
+    if (y > 180) y -= 360;
+    BotFrame? best;
+    var bd = 999.0;
+    for (final f in kBotFrames) {
+      if (f.pose != (up ? 1 : 0)) continue;
+      var d = (f.angle - y).abs();
+      if (d > 180) d = 360 - d;
+      if (d < bd) {
+        bd = d;
+        best = f;
+      }
+    }
+    if (up && bd > 25) return pick(yawDeg, false);
+    return best;
+  }
+}
+
 double _dur(BotAction a) => switch (a) {
       BotAction.dance => 3.4,
       BotAction.celebrate => 2.4,
       BotAction.spin => 1.1,
       BotAction.yawn => 2.2,
       BotAction.giggle => 0.9,
+      BotAction.wave => 2.4,
       BotAction.none => 1,
     };
 
@@ -76,6 +116,9 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    BotAssets.load().then((_) {
+      if (mounted) setState(() {});
+    });
     ticker = createTicker((el) {
       final s = el.inMicroseconds / 1e6;
       final c = widget.controller;
@@ -187,12 +230,10 @@ class _BotPainter extends CustomPainter {
     var tilt = lk.dx * 0.05 + math.sin(t * 1.3) * 0.015 + (mood == BotMood.worried ? -0.05 : 0) + (dragging ? math.sin(t * 14) * 0.06 : 0);
     if (act == BotAction.dance) tilt += math.sin(ap * math.pi * 10) * 0.14;
     if (act == BotAction.giggle) tilt += math.sin(ap * math.pi * 12) * 0.06;
+    if (act == BotAction.wave) tilt += math.sin(ap * math.pi * 10) * 0.05;
+    if (act == BotAction.wave) hop += math.sin(ap * math.pi * 6).abs() * 2;
     if (walking) tilt += math.sin(t * 7) * 0.07;
     if (mood == BotMood.dizzy) tilt += math.sin(t * 6) * 0.12;
-    var spinCos = 1.0;
-    if (act == BotAction.spin) spinCos = math.cos(ap * math.pi * 2);
-    final back = spinCos < 0;
-    final sx = spinCos.abs().clamp(0.06, 1.0).toDouble();
 
     // ground shadow
     final sh = (1 - (dy.abs() / 24)).clamp(0.4, 1.0).toDouble();
@@ -201,108 +242,41 @@ class _BotPainter extends CustomPainter {
     canvas.save();
     canvas.translate(50, 56 + dy);
     canvas.rotate(tilt);
-    canvas.scale(sx, 1 + (1 - sx) * 0.02);
     canvas.translate(-50, -56);
 
-    final yaw = lk.dx;
-    final yx = yaw * 3.0;
-
-    // ---- body ----
-    final bodyR = RRect.fromRectAndRadius(const Rect.fromLTWH(35, 72, 30, 23), const Radius.circular(13));
-    canvas.drawRRect(bodyR, Paint()..shader = RadialGradient(center: const Alignment(-0.5, -0.7), radius: 1.2, colors: [_lt(shell, 0.2), _dk(shell, 0.15), _dk(shell, 0.5)], stops: const [0, 0.55, 1]).createShader(bodyR.outerRect));
-    // tiny screen on the belly: a lime dot that pulses
-    canvas.drawCircle(const Offset(50, 85), 2.4, Paint()..color = glow.withOpacity(0.55 + 0.35 * math.sin(t * 3)));
-    // feet
-    final stepL = walking ? math.max(0.0, math.sin(t * 14)) * 3 : 0.0;
-    final stepR = walking ? math.max(0.0, -math.sin(t * 14)) * 3 : 0.0;
-    for (final side in [-1.0, 1.0]) {
-      final r = Rect.fromCenter(center: Offset(50 + side * 8.5, 94.5 - (side < 0 ? stepL : stepR)), width: 13, height: 7);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3.6)), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_dk(shell, 0.15), _dk(shell, 0.55)]).createShader(r));
-    }
-    // arms and hands
-    final armsUp = act == BotAction.celebrate || act == BotAction.dance || mood == BotMood.happy;
-    for (final side in [-1.0, 1.0]) {
-      final wave = armsUp ? math.sin(t * (act == BotAction.dance ? 12 : 9) + (side > 0 ? 0 : 2)) * 5 : 0.0;
-      final sh0 = Offset(50 + side * 14, 78);
-      final hand = armsUp ? Offset(50 + side * 24, 62 + wave) : Offset(50 + side * 21 + (walking ? math.sin(t * 14) * side * 2 : 0), 84);
-      canvas.drawLine(sh0, hand, Paint()..color = _dk(shell, 0.28)..strokeWidth = 6.4..strokeCap = StrokeCap.round);
-      canvas.drawCircle(hand, 4.6, _sphere(hand, 4.6, _dk(shell, 0.05)));
-    }
-
-    // ---- ear pods ----
-    for (final side in [-1.0, 1.0]) {
-      final near = side * yaw; // positive when this ear turns toward us
-      final wEar = 7.0 * (1 + near * 0.35);
-      final cx = 50 + side * 40.5 + yx * 0.4;
-      final r = Rect.fromCenter(center: Offset(cx, 48), width: wEar, height: 20);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), Paint()..shader = LinearGradient(colors: [_lt(rim, 0.35), rim, _dk(rim, 0.45)]).createShader(r));
+    // ---- the 3D model (pre-rendered views, picked by the way the head is turned) ----
+    var yawDeg = lk.dx * 34;
+    if (act == BotAction.spin) yawDeg = ap * 360;
+    final armsUp = act == BotAction.celebrate || act == BotAction.dance || act == BotAction.wave || mood == BotMood.happy;
+    final fr = BotAssets.pick(yawDeg, armsUp);
+    final img = fr == null ? null : BotAssets.images[fr.asset];
+    if (fr != null && img != null) {
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), const Rect.fromLTWH(0, 0, 100, 100), Paint()..filterQuality = FilterQuality.medium);
+      final fade = ((fr.vis - 0.14) / 0.4).clamp(0.0, 1.0).toDouble();
+      if (fade > 0.01) {
+        final h = fr.h;
+        final m = Float64List.fromList([h[0], h[3], 0, h[6], h[1], h[4], 0, h[7], 0, 0, 1, 0, h[2], h[5], 0, h[8]]);
+        canvas.save();
+        canvas.transform(m);
+        canvas.clipRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(20, 28, 60, 40), const Radius.circular(15)));
+        if (fade < 1) canvas.saveLayer(null, Paint()..color = Colors.white.withOpacity(fade));
+        final lp = Paint()..color = Colors.white.withOpacity(0.03)..strokeWidth = 0.6;
+        for (double y = 27; y < 70; y += 2.6) {
+          canvas.drawLine(Offset(18, y), Offset(82, y), lp);
+        }
+        _face(canvas, t, glow, lk, act, ap);
+        if (fade < 1) canvas.restore();
+        canvas.restore();
+      }
       if (mood == BotMood.listening) {
-        for (int k = 0; k < 2; k++) {
-          final ph = ((t * 1.4 + k * 0.5) % 1);
-          canvas.drawArc(Rect.fromCenter(center: Offset(cx, 48), width: 12 + ph * 16, height: 18 + ph * 16), side < 0 ? math.pi * 0.62 : -math.pi * 0.38, math.pi * 0.76, false,
-              Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..strokeCap = StrokeCap.round..color = glow.withOpacity((1 - ph) * 0.7));
+        for (final side in [-1.0, 1.0]) {
+          for (int k = 0; k < 2; k++) {
+            final ph = ((t * 1.4 + k * 0.5) % 1);
+            canvas.drawArc(Rect.fromCenter(center: Offset(50 + side * 42, 47), width: 12 + ph * 16, height: 18 + ph * 16), side < 0 ? math.pi * 0.62 : -math.pi * 0.38, math.pi * 0.76, false,
+                Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..strokeCap = StrokeCap.round..color = glow.withOpacity((1 - ph) * 0.7));
+          }
         }
       }
-    }
-
-    // ---- cactus sprout ----
-    final sway = math.sin(t * 2.4) * 1.6 + lk.dx * 1.6 + (act == BotAction.dance ? math.sin(ap * math.pi * 10) * 3 : 0);
-    final sx0 = 50 + yx * 0.5;
-    Paint cactus(Rect r) => Paint()..shader = LinearGradient(colors: [_lt(glow, 0.35), glow, _dk(glow, 0.3)]).createShader(r);
-    final trunk = Rect.fromCenter(center: Offset(sx0 + sway * 0.4, 12.5), width: 7, height: 16);
-    final armL = Rect.fromCenter(center: Offset(sx0 - 6 + sway * 0.4, 13), width: 5, height: 8);
-    final armR = Rect.fromCenter(center: Offset(sx0 + 6.6 + sway * 0.4, 10), width: 5, height: 8);
-    canvas.drawRRect(RRect.fromRectAndRadius(armL, const Radius.circular(2.5)), cactus(armL));
-    canvas.drawRRect(RRect.fromRectAndRadius(armR, const Radius.circular(2.5)), cactus(armR));
-    canvas.drawRRect(RRect.fromRectAndRadius(trunk, const Radius.circular(3.5)), cactus(trunk));
-    canvas.drawCircle(Offset(sx0 + sway * 0.5 + 1, 3.2), 2.1, Paint()..color = const Color(0xFFFF8FA3)); // little flower
-    canvas.drawCircle(Offset(sx0 + sway * 0.5 + 1, 3.2), 0.8, Paint()..color = const Color(0xFFFFE08A));
-
-    // ---- head ----
-    final hx = yx * 0.35;
-    final headRect = Rect.fromLTWH(10 + hx, 18, 80, 60);
-    final head = RRect.fromRectAndRadius(headRect, const Radius.circular(25));
-    // drop shadow on body
-    canvas.drawRRect(head.shift(const Offset(0, 3.5)), Paint()..color = const Color(0x40000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.2));
-    canvas.drawRRect(head, Paint()..shader = RadialGradient(center: const Alignment(-0.55, -0.8), radius: 1.45, colors: [_lt(shell, 0.5), _lt(shell, 0.14), shell, _dk(shell, 0.4)], stops: const [0, 0.3, 0.68, 1]).createShader(headRect));
-    canvas.save();
-    canvas.clipRRect(head);
-    // bottom core shadow + right rim light
-    canvas.drawRect(headRect, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black.withOpacity(0.28)], stops: const [0.55, 1]).createShader(headRect));
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(86 + hx, 26, 3.5, 44), const Radius.circular(2)), Paint()..color = rim.withOpacity(0.55)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.4));
-    // glossy highlight
-    canvas.save();
-    canvas.translate(31 + hx, 24);
-    canvas.rotate(-0.16);
-    canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 34, height: 6.4), Paint()..color = Colors.white.withOpacity(0.38)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6));
-    canvas.restore();
-    canvas.drawCircle(Offset(76 + hx, 26), 1.7, Paint()..color = Colors.white.withOpacity(0.42));
-    canvas.restore();
-    canvas.drawRRect(head.deflate(0.7), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(0.55), rim.withOpacity(0.15), Colors.black.withOpacity(0.3)]).createShader(headRect));
-
-    if (back) {
-      // back of the head while spinning
-      canvas.drawCircle(Offset(50 + hx, 48), 9, _sphere(Offset(50 + hx, 48), 9, rim));
-      canvas.drawCircle(Offset(50 + hx, 48), 3, Paint()..color = glow.withOpacity(0.8));
-    } else {
-      // bezel (inset look)
-      final bez = RRect.fromRectAndRadius(Rect.fromLTWH(15.5 + hx + yx * 0.4, 23.5, 69, 49), const Radius.circular(20));
-      canvas.drawRRect(bez, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_dk(shell, 0.55), _lt(shell, 0.28)]).createShader(bez.outerRect));
-      final scr = RRect.fromRectAndRadius(Rect.fromLTWH(18 + hx + yx * 0.9, 26, 64, 44), const Radius.circular(17));
-      canvas.drawRRect(scr, Paint()..shader = RadialGradient(center: const Alignment(0, -0.2), radius: 1.0, colors: const [Color(0xFF133331), Color(0xFF071010), Color(0xFF030606)], stops: const [0, 0.7, 1]).createShader(scr.outerRect));
-      canvas.save();
-      canvas.clipRRect(scr);
-      final lp = Paint()..color = Colors.white.withOpacity(0.028)..strokeWidth = 0.6;
-      for (double y = 27; y < 70; y += 2.6) {
-        canvas.drawLine(Offset(18 + hx, y), Offset(84 + hx, y), lp);
-      }
-      canvas.translate(hx + yx * 0.9 + yx * 0.8, 0);
-      _face(canvas, t, glow, lk, act, ap);
-      canvas.translate(-(hx + yx * 0.9 + yx * 0.8), 0);
-      // glass reflection
-      final refl = Path()..moveTo(18 + hx + yx * 0.9, 26)..lineTo(58 + hx + yx * 0.9, 26)..lineTo(30 + hx + yx * 0.9, 70)..lineTo(18 + hx + yx * 0.9, 70)..close();
-      canvas.drawPath(refl, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white.withOpacity(0.1), Colors.white.withOpacity(0)]).createShader(scr.outerRect));
-      canvas.restore();
     }
     canvas.restore();
 

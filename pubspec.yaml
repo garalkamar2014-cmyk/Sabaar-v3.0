@@ -71,6 +71,7 @@ flutter:
         - asset: assets/fonts/ArefRuqaa-Regular.ttf
   assets:
     - assets/wallpapers/
+    - assets/bot/
     - assets/fonts/Inter-Light.ttf
     - assets/fonts/Inter-Regular.ttf
     - assets/fonts/Inter-Bold.ttf
