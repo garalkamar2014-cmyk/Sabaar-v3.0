@@ -152,7 +152,7 @@ class SettingsPage extends StatelessWidget {
           sub: 'Soft vibration on taps',
           trailing: MiniSwitch(value: s.haptics, onChanged: s.setHaptics),
         ),
-        sectionLabel('AI ASSISTANT'),
+        sectionLabel('PERSONAL ASSISTANT'),
         SettingRow(
           title: 'Groq key',
           sub: s.groqKey.isEmpty ? 'Free key from console.groq.com · needed for the assistant' : 'Saved on this phone only',

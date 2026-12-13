@@ -116,6 +116,7 @@ class C {
 
 /// true while the app is shown in dark mode
 bool kDark = false;
+final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
 
 /// 0 = the plain Sabaar background, 1..10 = a wallpaper from assets/wallpapers.
 final ValueNotifier<int> kWallpaper = ValueNotifier<int>(0);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,37 +11,67 @@ import 'l10n.dart';
 import 'models.dart';
 import 'theme.dart';
 
-/// The assistant on the home screen. It reacts to what is happening in the app:
-/// late work worries it, a running timer makes it focus, finishing everything makes it cheer.
-/// Tap it to open the AI assistant, drag it anywhere; it remembers where you leave it.
+/// The assistant character that lives on top of every screen.
+/// Tap: opens the Personal Assistant. Drag / throw it anywhere. Long-press: it dances.
+/// Its eyes follow your finger, it reacts to tasks, payments and timers, and when you leave it alone
+/// it strolls around, yawns and falls asleep.
 class FloatingMascot extends StatefulWidget {
   const FloatingMascot({super.key});
   @override
   State<FloatingMascot> createState() => _FloatingMascotState();
 }
 
-class _FloatingMascotState extends State<FloatingMascot> {
-  static const double _size = 84;
+class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProviderStateMixin {
+  static const double _size = 92;
   static const _key = 'sabaar_mascot';
+  final brain = BotBrain.i;
+  final ctrl = BotController();
+  final rnd = math.Random();
+
   double fx = 1, fy = 1;
-  bool dragging = false;
-  BotMood? temp; // short reaction (tap / drag)
-  Timer? tempTimer, bubbleTimer;
+  bool dragging = false, walking = false;
+  BotMood? temp;
+  Timer? tempTimer, bubbleTimer, tick;
   String? bubble;
-  BotMood? lastMood;
   Offset look = Offset.zero;
+  Duration moveDur = Duration.zero;
+  Size area = Size.zero;
+  EdgeInsets pad = EdgeInsets.zero;
+
+  // throwing
+  late final Ticker phys;
+  Offset vel = Offset.zero; // fraction per second
+  Duration lastPhys = Duration.zero;
+  final List<double> shakes = [];
+  DateTime nextStroll = DateTime.now().add(const Duration(seconds: 30));
+  bool yawned = false;
+
+  // what happened in the app last time (to notice changes)
+  int? sDone, sTasks, sPays, sProjects;
+  bool? sTimer;
+  bool greeted = false;
 
   @override
   void initState() {
     super.initState();
+    brain.addListener(_onBrain);
+    phys = createTicker(_physStep);
     _load();
+    tick = Timer.periodic(const Duration(milliseconds: 140), (_) => _think());
   }
 
   @override
   void dispose() {
+    brain.removeListener(_onBrain);
+    phys.dispose();
+    tick?.cancel();
     tempTimer?.cancel();
     bubbleTimer?.cancel();
     super.dispose();
+  }
+
+  void _onBrain() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -66,31 +97,77 @@ class _FloatingMascotState extends State<FloatingMascot> {
     } catch (_) {}
   }
 
-  BotMood _moodFor(AppState s) {
-    if (s.runningTimer != null) return BotMood.focused;
-    final h = DateTime.now().hour;
-    final late = s.overdue.isNotEmpty ||
-        s.projects.any((p) => p.tasks.any((t) => !t.done && dayOf(t.due).isBefore(s.today)));
-    if (late) return BotMood.worried;
-    final todays = s.projects.expand((p) => p.tasks).where((t) => dayOf(t.due) == s.today).toList();
-    if (todays.isNotEmpty && todays.every((t) => t.done)) return BotMood.happy;
-    if (h >= 23 || h < 6) return BotMood.sleepy;
-    return BotMood.idle;
+  // ---------- geometry ----------
+  double get _minX => 6;
+  double get _maxX => math.max(_minX + 1, area.width - _size - 6);
+  double get _minY => pad.top + 26;
+  double get _maxY => math.max(_minY + 1, area.height - _size - (92 + pad.bottom));
+  Offset get _pos => Offset(_minX + fx * (_maxX - _minX), _minY + fy * (_maxY - _minY));
+  Offset get _center => _pos + const Offset(_size / 2, _size / 2);
+
+  // ---------- thinking (looks, idle life) ----------
+  void _think() {
+    if (!mounted || area == Size.zero || !brain.enabled || brain.aiOpen) return;
+    final idleFor = DateTime.now().difference(brain.lastTouch);
+    // eyes follow the last touch for a few seconds
+    var nl = Offset.zero;
+    if (brain.hasPointer && idleFor.inSeconds < 6 && !dragging) {
+      final d = brain.pointer - _center;
+      nl = Offset((d.dx / 160).clamp(-1.0, 1.0).toDouble(), (d.dy / 160).clamp(-1.0, 1.0).toDouble());
+    }
+    var changed = false;
+    if ((nl - look).distance > 0.06) {
+      look = nl;
+      changed = true;
+    }
+    if (idleFor.inSeconds < 2) yawned = false;
+    // yawn, then fall asleep when left alone
+    if (idleFor.inSeconds >= 75 && !yawned && temp == null) {
+      yawned = true;
+      ctrl.play(BotAction.yawn);
+    }
+    final asleep = idleFor.inSeconds >= 90;
+    // stroll to another spot when it has been quiet for a while
+    if (!dragging && !walking && !asleep && idleFor.inSeconds >= 25 && DateTime.now().isAfter(nextStroll)) {
+      _stroll();
+    }
+    if (changed || asleep != _asleep) {
+      _asleep = asleep;
+      setState(() {});
+    }
   }
 
-  String? _lineFor(BotMood m) => switch (m) {
-        BotMood.focused => 'Timer is running',
-        BotMood.worried => 'Some work is late',
-        BotMood.happy => 'All done today!',
-        BotMood.sleepy => 'Time to rest',
-        _ => null,
-      };
+  bool _asleep = false;
 
-  void _say(String? text) {
+  void _stroll() {
+    final nfx = (fx + (rnd.nextDouble() - 0.5) * 0.8).clamp(0.0, 1.0).toDouble();
+    final nfy = (fy + (rnd.nextDouble() - 0.5) * 0.7).clamp(0.0, 1.0).toDouble();
+    final dist = math.sqrt(math.pow((nfx - fx) * (_maxX - _minX), 2) + math.pow((nfy - fy) * (_maxY - _minY), 2));
+    final ms = (dist * 9).clamp(700.0, 3200.0).round();
+    setState(() {
+      walking = true;
+      moveDur = Duration(milliseconds: ms);
+      fx = nfx;
+      fy = nfy;
+    });
+    nextStroll = DateTime.now().add(Duration(seconds: 25 + rnd.nextInt(30)));
+    Timer(Duration(milliseconds: ms + 80), () {
+      if (!mounted) return;
+      setState(() {
+        walking = false;
+        moveDur = Duration.zero;
+      });
+      _save();
+      ctrl.play(BotAction.giggle);
+    });
+  }
+
+  // ---------- reactions ----------
+  void _say(String? text, {int seconds = 4}) {
     bubbleTimer?.cancel();
     if (text == null) return;
     setState(() => bubble = text);
-    bubbleTimer = Timer(const Duration(seconds: 4), () {
+    bubbleTimer = Timer(Duration(seconds: seconds), () {
       if (mounted) setState(() => bubble = null);
     });
   }
@@ -103,51 +180,154 @@ class _FloatingMascotState extends State<FloatingMascot> {
     });
   }
 
+  void _noticeApp(AppState s) {
+    final tasks = s.allProjects.where((p) => !p.trashed).expand((p) => p.tasks).toList();
+    final done = tasks.where((t) => t.done).length;
+    final pays = s.invoices.fold<int>(0, (a, i) => a + i.payments.length);
+    final projects = s.allProjects.where((p) => !p.trashed).length;
+    final timer = s.runningTimer != null;
+    if (sDone != null) {
+      if (done > sDone!) {
+        ctrl.play(BotAction.celebrate);
+        _say('Nice work!');
+      } else if (pays > sPays!) {
+        _react(BotMood.love, ms: 2800);
+        _say('Payment received!');
+      } else if (projects > sProjects!) {
+        ctrl.play(BotAction.celebrate);
+        _say('New project!');
+      } else if (tasks.length > sTasks!) {
+        ctrl.play(BotAction.giggle);
+        _say('New task added');
+      } else if (timer && sTimer == false) {
+        _say('Timer is running');
+      }
+    }
+    sDone = done;
+    sTasks = tasks.length;
+    sPays = pays;
+    sProjects = projects;
+    sTimer = timer;
+  }
+
+  void _greet(AppState s) {
+    if (greeted) return;
+    greeted = true;
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (!mounted) return;
+      final h = DateTime.now().hour;
+      final first = s.profile.name.trim().split(RegExp(r'\s+')).first;
+      final base = h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
+      ctrl.play(BotAction.giggle);
+      _say(first.isEmpty ? base : '$base $first', seconds: 5);
+    });
+  }
+
+  BotMood _moodFor(AppState s) {
+    if (_asleep) return BotMood.sleepy;
+    if (s.runningTimer != null) return BotMood.focused;
+    final h = DateTime.now().hour;
+    final late = s.overdue.isNotEmpty || s.projects.any((p) => p.tasks.any((t) => !t.done && dayOf(t.due).isBefore(s.today)));
+    if (late) return BotMood.worried;
+    final todays = s.projects.expand((p) => p.tasks).where((t) => dayOf(t.due) == s.today).toList();
+    if (todays.isNotEmpty && todays.every((t) => t.done)) return BotMood.happy;
+    if (h >= 23 || h < 6) return BotMood.sleepy;
+    return BotMood.idle;
+  }
+
+  // ---------- throwing ----------
+  void _physStep(Duration el) {
+    final dt = ((el - lastPhys).inMicroseconds / 1e6).clamp(0.0, 0.05).toDouble();
+    lastPhys = el;
+    var nfx = fx + vel.dx * dt, nfy = fy + vel.dy * dt;
+    var v = vel;
+    if (nfx < 0 || nfx > 1) {
+      v = Offset(-v.dx * 0.6, v.dy);
+      nfx = nfx.clamp(0.0, 1.0).toDouble();
+    }
+    if (nfy < 0 || nfy > 1) {
+      v = Offset(v.dx, -v.dy * 0.6);
+      nfy = nfy.clamp(0.0, 1.0).toDouble();
+    }
+    final f = math.pow(0.04, dt).toDouble(); // friction
+    v = v * f;
+    setState(() {
+      fx = nfx;
+      fy = nfy;
+      vel = v;
+    });
+    if (v.distance < 0.05) {
+      phys.stop();
+      _save();
+    }
+  }
+
+  void _shakeCheck(double dx) {
+    shakes.add(dx);
+    if (shakes.length > 14) shakes.removeAt(0);
+    var flips = 0;
+    for (int i = 1; i < shakes.length; i++) {
+      if (shakes[i] * shakes[i - 1] < 0 && shakes[i].abs() > 2) flips++;
+    }
+    if (flips >= 6 && temp != BotMood.dizzy) {
+      shakes.clear();
+      _react(BotMood.dizzy, ms: 2600);
+      _say('Whoa, I am dizzy!');
+    }
+  }
+
+  void _openAssistant() {
+    final ctx = navKey.currentContext;
+    if (ctx != null) showAiAssistant(ctx);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    if (!brain.enabled || brain.aiOpen) return const SizedBox.shrink();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _noticeApp(s);
+      _greet(s);
+    });
     final base = _moodFor(s);
-    if (lastMood != base) {
-      final first = lastMood == null;
-      lastMood = base;
-      if (!first) {
-        final line = _lineFor(base);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _say(line);
-        });
-      }
-    }
     final mood = dragging ? BotMood.surprised : (temp ?? base);
     final mq = MediaQuery.of(context);
+    pad = mq.padding;
     return LayoutBuilder(builder: (context, c) {
-      const minX = 6.0;
-      final maxX = c.maxWidth - _size - 6;
-      final minY = mq.padding.top + 26;
-      final maxY = c.maxHeight - _size - (92 + mq.padding.bottom);
-      final left = minX + fx * (maxX - minX);
-      final top = minY + fy * (maxY - minY);
+      area = Size(c.maxWidth, c.maxHeight);
+      final pos = _pos;
       final onRight = fx > 0.5;
+      final dur = dragging || phys.isActive ? Duration.zero : moveDur;
       return Stack(clipBehavior: Clip.none, children: [
         if (bubble != null)
-          Positioned(
-            left: onRight ? null : left + _size * 0.7,
-            right: onRight ? (c.maxWidth - left - _size * 0.3) : null,
-            top: top - 6,
+          AnimatedPositioned(
+            duration: dur,
+            curve: Curves.easeInOut,
+            left: onRight ? null : pos.dx + _size * 0.75,
+            right: onRight ? (c.maxWidth - pos.dx - _size * 0.25) : null,
+            top: pos.dy - 4,
             child: IgnorePointer(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: C.cream,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [BoxShadow(color: C.sh(30), blurRadius: 10, offset: const Offset(0, 3))],
+              child: Material(
+                type: MaterialType.transparency,
+                child: Container(
+                  constraints: BoxConstraints(maxWidth: c.maxWidth * 0.62),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: C.cream,
+                    borderRadius: BorderRadius.circular(15),
+                    boxShadow: [BoxShadow(color: C.sh(34), blurRadius: 12, offset: const Offset(0, 4))],
+                  ),
+                  child: Text(bubble!, style: inter(11, w: FontWeight.w700, color: C.ink)),
                 ),
-                child: Text(bubble!, style: inter(10.5, w: FontWeight.w700, color: C.ink)),
               ),
             ),
           ),
-        Positioned(
-          left: left,
-          top: top,
+        AnimatedPositioned(
+          duration: dur,
+          curve: Curves.easeInOut,
+          left: pos.dx,
+          top: pos.dy,
           width: _size,
           height: _size,
           child: GestureDetector(
@@ -155,34 +335,50 @@ class _FloatingMascotState extends State<FloatingMascot> {
             onTap: () {
               HapticFeedback.selectionClick();
               _react(BotMood.happy, ms: 700);
-              Future.delayed(const Duration(milliseconds: 450), () {
-                if (mounted) showAiAssistant(context);
+              Future.delayed(const Duration(milliseconds: 420), () {
+                if (mounted) _openAssistant();
               });
             },
+            onLongPress: () {
+              HapticFeedback.mediumImpact();
+              ctrl.play(BotAction.dance);
+              _say('Let us dance!');
+            },
             onPanStart: (_) {
+              phys.stop();
+              vel = Offset.zero;
               HapticFeedback.lightImpact();
               setState(() => dragging = true);
             },
             onPanUpdate: (d) {
+              _shakeCheck(d.delta.dx);
               setState(() {
-                fx = ((left + d.delta.dx - minX) / (maxX - minX)).clamp(0.0, 1.0).toDouble();
-                fy = ((top + d.delta.dy - minY) / (maxY - minY)).clamp(0.0, 1.0).toDouble();
+                fx = ((pos.dx + d.delta.dx - _minX) / (_maxX - _minX)).clamp(0.0, 1.0).toDouble();
+                fy = ((pos.dy + d.delta.dy - _minY) / (_maxY - _minY)).clamp(0.0, 1.0).toDouble();
                 look = Offset((d.delta.dx / 6).clamp(-1.0, 1.0).toDouble(), (d.delta.dy / 6).clamp(-1.0, 1.0).toDouble());
               });
             },
-            onPanEnd: (_) {
+            onPanEnd: (d) {
               setState(() {
                 dragging = false;
                 look = Offset.zero;
               });
-              _react(BotMood.happy, ms: 900);
-              _save();
+              final v = Offset(d.velocity.pixelsPerSecond.dx / (_maxX - _minX), d.velocity.pixelsPerSecond.dy / (_maxY - _minY));
+              if (v.distance > 0.8) {
+                vel = v * 0.9;
+                lastPhys = Duration.zero;
+                phys.start();
+                ctrl.play(BotAction.spin);
+              } else {
+                _react(BotMood.happy, ms: 900);
+                _save();
+              }
             },
             child: AnimatedScale(
-              scale: dragging ? 1.15 : 1,
+              scale: dragging ? 1.12 : 1,
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,
-              child: BotHead(size: _size, mood: mood, look: look, dragging: dragging),
+              child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: walking, controller: ctrl)),
             ),
           ),
         ),

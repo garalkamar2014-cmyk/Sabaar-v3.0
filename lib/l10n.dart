@@ -142,7 +142,7 @@ const Map<String, String> _ar = {
   'NO CLIENT': 'بدون عميل',
   'CLIENT': 'العميل',
   // plus menu / actions
-  'AI\nMODE': 'الذكاء\nالاصطناعي',
+  'PERSONAL\nASSISTANT': 'المساعد\nالشخصي',
   'NEW\nINVOICE': 'فاتورة\nجديدة',
   'NEW\nPROJECT': 'مشروع\nجديد',
   'NEW\nSPACE': 'مساحة\nجديدة',
@@ -216,7 +216,7 @@ const Map<String, String> _ar = {
   'You need at least one space.': 'تحتاج إلى مساحة واحدة على الأقل.',
   'Finish some tasks first. Only finished tasks are invoiced.': 'أنهِ بعض المهام أولاً. تُفوتَر المهام المنتهية فقط.',
   'Create a project first in this space': 'أنشئ مشروعاً أولاً في هذه المساحة',
-  'AI mode is coming soon': 'وضع الذكاء الاصطناعي قادم قريباً',
+  'AI mode is coming soon': 'المساعد الشخصي قادم قريباً',
   // invoice
   'INVOICE NUMBER:': 'رقم الفاتورة:',
   'No.': 'م',
@@ -420,7 +420,7 @@ const Map<String, String> _ar = {
   'Nothing yet.': 'لا شيء بعد.',
   'Income counts the payments you record on invoices, converted at the current rate.': 'يُحسب الدخل من الدفعات المسجلة على الفواتير، محوَّلة بالسعر الحالي.',
   // ai assistant
-  'AI ASSISTANT': 'المساعد الذكي',
+  'PERSONAL ASSISTANT': 'المساعد الشخصي',
   'Say or type a project and its tasks. Include dates and prices if you like.': 'قل أو اكتب مشروعاً ومهامه. يمكنك ذكر المواعيد والأسعار.',
   'e.g. New project Nile Cafe branding for Mona: logo by Sunday 3000 EGP, menu design next week': 'مثال: مشروع جديد هوية مقهى النيل للعميلة منى: تصميم الشعار يوم الأحد ٣٠٠٠ جنيه، تصميم المنيو الأسبوع الجاي',
   'Listening ... tap to stop': 'أستمع ... اضغط للإيقاف',
@@ -496,6 +496,15 @@ const Map<String, String> _ar = {
   'OTHER': 'أخرى',
   'NO PROJECT': 'بدون مشروع',
   // mascot
+  'Nice work!': 'عمل رائع!',
+  'Payment received!': 'تم استلام الدفعة!',
+  'New project!': 'مشروع جديد!',
+  'New task added': 'تمت إضافة مهمة',
+  'Whoa, I am dizzy!': 'آه، أنا أدور!',
+  'Let us dance!': 'هيا نرقص!',
+  'Good morning': 'صباح الخير',
+  'Good afternoon': 'مساء الخير',
+  'Good evening': 'مساء الخير',
   'Timer is running': 'المؤقت يعمل',
   'Some work is late': 'هناك أعمال متأخرة',
   'All done today!': 'أنجزت كل شيء اليوم!',
@@ -511,6 +520,9 @@ const Map<String, String> _ar = {
 };
 
 const Map<String, String> _arTemplates = {
+  'Good morning {}': 'صباح الخير {}',
+  'Good afternoon {}': 'مساء الخير {}',
+  'Good evening {}': 'مساء الخير {}',
   '{} CLIENT': '{} عميل',
   'Hello {}': 'أهلاً {}',
   '{} / H': '{} / ساعة',

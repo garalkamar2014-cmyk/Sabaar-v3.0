@@ -5,6 +5,8 @@ import 'models.dart';
 import 'notifier.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
+import 'bot_head.dart';
+import 'mascot.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,11 +37,20 @@ class SabaarApp extends StatelessWidget {
     kDark = dark;
     return MaterialApp(
         debugShowCheckedModeBanner: false,
+        navigatorKey: navKey,
         title: 'Sabaar',
         builder: (context, child) {
           Widget w = Directionality(
             textDirection: lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-            child: child ?? const SizedBox.shrink(),
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (e) => BotBrain.i.touch(e.position),
+              onPointerMove: (e) => BotBrain.i.touch(e.position),
+              child: Stack(fit: StackFit.expand, children: [
+                child ?? const SizedBox.shrink(),
+                const Positioned.fill(child: FloatingMascot()),
+              ]),
+            ),
           );
           if (dark) w = ColorFiltered(colorFilter: kDarkFilter, child: w);
           final icons = dark ? Brightness.light : Brightness.dark;

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart' hide Text;
 import 'package:flutter/material.dart' hide Text;
 import 'package:provider/provider.dart';
 import 'ai_panel.dart';
+import 'bot_head.dart';
 import 'dialogs.dart';
 import 'models.dart';
 import 'screens/project_screen.dart';
@@ -30,6 +31,12 @@ class NavLayer extends StatefulWidget {
 
 class _NavLayerState extends State<NavLayer> {
   bool open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => BotBrain.i.setEnabled(true));
+  }
 
   void _close() => setState(() => open = false);
 
@@ -204,7 +211,7 @@ class _NavLayerState extends State<NavLayer> {
     final items = widget.spacesMode
         ? [_Mi('NEW\nSPACE', Icons.public_rounded, _newSpace)]
         : [
-            _Mi('AI\nMODE', Icons.settings_voice_rounded, _ai),
+            _Mi('PERSONAL\nASSISTANT', Icons.settings_voice_rounded, _ai),
             _Mi('NEW\nINVOICE', Icons.receipt_long_rounded, _newInvoice),
             _Mi('NEW\nPROJECT', Icons.note_add_rounded, _newProject),
           ];

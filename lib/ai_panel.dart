@@ -15,12 +15,14 @@ import 'dialogs.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'screens/project_screen.dart';
-import 'logo3d.dart';
+import 'bot_head.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Opens the AI assistant full screen. When it creates a project, that project is opened.
 Future<void> showAiAssistant(BuildContext context) async {
+  if (BotBrain.i.aiOpen) return;
+  BotBrain.i.setAiOpen(true);
   final id = await Navigator.of(context).push<String>(PageRouteBuilder<String>(
     transitionDuration: const Duration(milliseconds: 380),
     reverseTransitionDuration: const Duration(milliseconds: 260),
@@ -33,6 +35,7 @@ Future<void> showAiAssistant(BuildContext context) async {
       );
     },
   ));
+  BotBrain.i.setAiOpen(false);
   if (id != null && context.mounted) {
     Navigator.of(context).push(CupertinoPageRoute(builder: (_) => ProjectScreen(id: id)));
   }
@@ -265,10 +268,26 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         ),
       );
 
-  Widget _orb(double size) => SizedBox(
-        width: size,
-        height: size,
-        child: Logo3D(size: size, energyOf: () => energy),
+  final bot = BotController();
+
+  BotMood get _botMood => (busy || transcribing) ? BotMood.focused : ((listening || recording) ? BotMood.listening : BotMood.idle);
+
+  double _talk() {
+    if (listening || recording) return level.clamp(0.0, 1.0).toDouble();
+    if (busy) return (0.35 + 0.35 * math.sin(t * 13)).clamp(0.0, 1.0).toDouble();
+    return 0;
+  }
+
+  Widget _orb(double size) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => bot.play(BotAction.giggle),
+        onLongPress: () => bot.play(BotAction.dance),
+        onDoubleTap: () => bot.play(BotAction.spin),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: BotHead(size: size, mood: _botMood, halo: true, controller: bot, talkOf: _talk),
+        ),
       );
 
   Widget _bars() => SizedBox(
@@ -440,7 +459,9 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         curve: Curves.easeOut,
         child: _orb(kb ? 170 : 290),
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: 2),
+      Text('PERSONAL ASSISTANT', style: inter(10, w: FontWeight.w800, color: C.limeBright.withOpacity(0.9))),
+      const SizedBox(height: 6),
       Text(first.isEmpty ? 'Hello' : 'Hello $first', style: inter(15, w: FontWeight.w400, color: Colors.white.withOpacity(0.6))),
       const SizedBox(height: 10),
       Padding(
