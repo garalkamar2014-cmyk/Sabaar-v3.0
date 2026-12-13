@@ -495,6 +495,11 @@ const Map<String, String> _ar = {
   'HOURLY': 'بالساعة',
   'OTHER': 'أخرى',
   'NO PROJECT': 'بدون مشروع',
+  // mascot
+  'Timer is running': 'المؤقت يعمل',
+  'Some work is late': 'هناك أعمال متأخرة',
+  'All done today!': 'أنجزت كل شيء اليوم!',
+  'Time to rest': 'حان وقت الراحة',
   // weekdays
   'SAT': 'س',
   'SUN': 'ح',
