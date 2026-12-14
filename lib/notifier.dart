@@ -7,7 +7,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'models.dart';
 import 'theme.dart' show kLang, fmtTime, money;
-import 'l10n.dart' show arCount;
+import 'l10n.dart' show arCount, tr;
 import 'reminders.dart';
 import 'native_alarm.dart';
 
