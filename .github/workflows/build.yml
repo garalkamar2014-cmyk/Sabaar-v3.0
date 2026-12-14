@@ -71,7 +71,7 @@ jobs:
           import os
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p).read()
-          perms=['POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','VIBRATE','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECORD_AUDIO','BLUETOOTH','BLUETOOTH_ADMIN','BLUETOOTH_CONNECT']
+          perms=['POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','VIBRATE','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECORD_AUDIO','BLUETOOTH','BLUETOOTH_ADMIN','BLUETOOTH_CONNECT','USE_FULL_SCREEN_INTENT','WAKE_LOCK','SYSTEM_ALERT_WINDOW','DISABLE_KEYGUARD']
           for n in perms:
               tag='<uses-permission android:name="android.permission.%s"/>' % n
               if tag not in s:
@@ -87,6 +87,8 @@ jobs:
               </receiver>'''
           if 'ScheduledNotificationReceiver' not in s:
               s=s.replace('</application>',rec+'\n    </application>',1)
+          if 'android:showWhenLocked' not in s:
+              s=s.replace('<activity','<activity android:showWhenLocked="true" android:turnScreenOn="true"',1)
           open(p,'w').write(s)
           kts='android/app/build.gradle.kts'
           gr='android/app/build.gradle'
@@ -100,6 +102,23 @@ jobs:
               s=s.replace('compileOptions {','compileOptions {\n        coreLibraryDesugaringEnabled true',1)
               s+="\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
               open(gr,'w').write(s)
+          PY
+
+      - name: Native reminder alarm (opens Sabaar at the exact time)
+        run: |
+          python3 - <<'PY'
+          import glob,re,os
+          ma=glob.glob('android/app/src/main/**/MainActivity.kt',recursive=True)
+          if not ma: raise SystemExit('MainActivity.kt not found')
+          d=os.path.dirname(ma[0])
+          pkg=re.search(r'^package\s+([\w.]+)',open(ma[0]).read(),re.M).group(1)
+          for tpl,out in [('MainActivity.kt.tpl','MainActivity.kt'),('AlarmReceiver.kt.tpl','AlarmReceiver.kt')]:
+              open(os.path.join(d,out),'w').write(open('android_native/'+tpl).read().replace('__PKG__',pkg))
+          mp='android/app/src/main/AndroidManifest.xml'
+          s=open(mp).read()
+          if 'AlarmReceiver' not in s:
+              s=s.replace('</application>','<receiver android:name="%s.AlarmReceiver" android:exported="false" />\n    </application>' % pkg,1)
+          open(mp,'w').write(s)
           PY
 
       - name: Disable Android lint on release (lint tool crashes)
