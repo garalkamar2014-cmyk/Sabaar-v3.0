@@ -7,7 +7,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -123,6 +127,56 @@ object ReminderOverlay {
         ringtone = null
     }
 
+    private class BadgeView(ctx: Context) : View(ctx) {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+        init {
+            fill.color = Color.parseColor("#CDF58F")
+            edge.style = Paint.Style.STROKE
+            edge.strokeWidth = 3f
+            edge.color = Color.parseColor("#A9E25E")
+            ink.style = Paint.Style.STROKE
+            ink.color = Color.parseColor("#0E4D2E")
+            ink.strokeCap = Paint.Cap.ROUND
+        }
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            val cx = w / 2f
+            val cy = height / 2f
+            val r = w / 2f - 6f
+            val path = Path()
+            for (i in 0..360) {
+                val a = i / 360.0 * 2.0 * Math.PI
+                val rr = (r * (1.0 + 0.055 * Math.cos(a * 10.0)) - 6.0).toFloat()
+                val x = (cx + Math.cos(a) * rr).toFloat()
+                val y = (cy + Math.sin(a) * rr).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            c.drawPath(path, fill)
+            c.drawPath(path, edge)
+            ink.strokeWidth = w * 0.05f
+            val oy = cy + w * 0.02f
+            c.drawCircle(cx, oy, w * 0.19f, ink)
+            c.drawLine(cx, oy, cx, oy - w * 0.11f, ink)
+            c.drawLine(cx, oy, cx + w * 0.08f, oy + w * 0.06f, ink)
+            c.drawLine(cx - w * 0.2f, cy - w * 0.12f, cx - w * 0.27f, cy - w * 0.19f, ink)
+            c.drawLine(cx + w * 0.2f, cy - w * 0.12f, cx + w * 0.27f, cy - w * 0.19f, ink)
+        }
+    }
+
+    private class FolderView(ctx: Context) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        init { p.color = Color.parseColor("#8A93A3") }
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            c.drawRoundRect(RectF(0f, h * 0.15f, w * 0.45f, h * 0.5f), 3f, 3f, p)
+            c.drawRoundRect(RectF(0f, h * 0.28f, w, h * 0.88f), 4f, 4f, p)
+        }
+    }
+
     fun show(context: Context, x: Bundle) {
         val ctx = context.applicationContext
         hide(ctx)
@@ -130,12 +184,14 @@ object ReminderOverlay {
         val ar = x.getBoolean("ar", false)
         val taskId = x.getString("taskId") ?: ""
         val nid = x.getInt("id", 0)
-        val navy = Color.parseColor("#1F2E4D")
-        val lime = Color.parseColor("#D6F36B")
-        val grey = Color.parseColor("#EEF0F3")
+        val dark = Color.parseColor("#2B2B2B")
+        val lime = Color.parseColor("#E5F7B8")
+        val limeInk = Color.parseColor("#1B3A12")
+        val muted = Color.parseColor("#8A93A3")
+        val grey = Color.parseColor("#F0F0F0")
 
         val root = FrameLayout(ctx)
-        root.setBackgroundColor(Color.parseColor("#99000000"))
+        root.setBackgroundColor(Color.parseColor("#55000000"))
         root.layoutDirection = if (ar) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
 
         val card = LinearLayout(ctx)
@@ -143,20 +199,12 @@ object ReminderOverlay {
         card.gravity = Gravity.CENTER_HORIZONTAL
         val bg = GradientDrawable()
         bg.setColor(Color.WHITE)
-        val r = dp(ctx, 36).toFloat()
-        bg.cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        bg.cornerRadius = dp(ctx, 40).toFloat()
         card.background = bg
-        card.setPadding(dp(ctx, 22), dp(ctx, 28), dp(ctx, 22), dp(ctx, 28))
+        card.elevation = dp(ctx, 12).toFloat()
+        card.setPadding(dp(ctx, 22), dp(ctx, 26), dp(ctx, 22), dp(ctx, 18))
 
-        val badge = TextView(ctx)
-        badge.text = "⏰"
-        badge.textSize = 34f
-        badge.gravity = Gravity.CENTER
-        val bgb = GradientDrawable()
-        bgb.shape = GradientDrawable.OVAL
-        bgb.setColor(lime)
-        badge.background = bgb
-        card.addView(badge, LinearLayout.LayoutParams(dp(ctx, 84), dp(ctx, 84)))
+        card.addView(BadgeView(ctx), LinearLayout.LayoutParams(dp(ctx, 92), dp(ctx, 92)))
 
         fun label(text: String, size: Float, color: Int, bold: Boolean, topDp: Int): TextView {
             val t = TextView(ctx)
@@ -164,60 +212,135 @@ object ReminderOverlay {
             t.textSize = size
             t.setTextColor(color)
             t.gravity = Gravity.CENTER
-            if (bold) t.setTypeface(Typeface.DEFAULT_BOLD)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(ctx, topDp)
-            card.addView(t, lp)
+            t.setTypeface(if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
+            val l = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            l.topMargin = dp(ctx, topDp)
+            card.addView(t, l)
             return t
         }
-        label(x.getString("lTitle") ?: "TASK REMINDER", 12f, Color.parseColor("#8A93A3"), true, 14)
-        label(x.getString("name") ?: "", 24f, navy, true, 6)
-        val sub = (x.getString("project") ?: "") + (if ((x.getString("time") ?: "").isNotEmpty()) "  ·  " + x.getString("time") else "")
-        label(sub, 15f, Color.parseColor("#5B6577"), false, 6)
+        label(x.getString("lTitle") ?: "TASK REMINDER", 11f, muted, true, 14)
+        val title = label(x.getString("name") ?: "", 26f, Color.parseColor("#111111"), false, 8)
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        title.maxLines = 3
 
+        // folder icon + project name + time pill
+        val info = LinearLayout(ctx)
+        info.orientation = LinearLayout.HORIZONTAL
+        info.gravity = Gravity.CENTER
+        info.addView(FolderView(ctx), LinearLayout.LayoutParams(dp(ctx, 18), dp(ctx, 18)))
+        val proj = TextView(ctx)
+        proj.text = x.getString("project") ?: ""
+        proj.textSize = 14f
+        proj.setTextColor(Color.parseColor("#555555"))
+        proj.maxLines = 1
+        proj.ellipsize = android.text.TextUtils.TruncateAt.END
+        val pl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        pl.setMargins(dp(ctx, 6), 0, dp(ctx, 10), 0)
+        info.addView(proj, pl)
+        val timePill = TextView(ctx)
+        timePill.text = x.getString("time") ?: ""
+        timePill.textSize = 11.5f
+        timePill.setTypeface(Typeface.DEFAULT_BOLD)
+        timePill.setTextColor(limeInk)
+        val tg = GradientDrawable()
+        tg.setColor(lime)
+        tg.cornerRadius = dp(ctx, 12).toFloat()
+        timePill.background = tg
+        timePill.setPadding(dp(ctx, 10), dp(ctx, 4), dp(ctx, 10), dp(ctx, 4))
+        info.addView(timePill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val il = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        il.topMargin = dp(ctx, 10)
+        card.addView(info, il)
+
+        // snooze chips on one row, label first
         val mins = intArrayOf(5, 10, 30, 60)
-        val chipLabels = x.getStringArrayList("chips") ?: arrayListOf("5", "10", "30", "60")
+        val chipLabels = x.getStringArrayList("chips") ?: arrayListOf("5 M", "10 M", "30 M", "1 H")
         var sel = 1
         val chips = ArrayList<TextView>()
         val row = LinearLayout(ctx)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER
-        label(x.getString("lSnoozeFor") ?: "SNOOZE FOR", 11f, Color.parseColor("#8A93A3"), true, 22)
+        val sl = TextView(ctx)
+        sl.text = x.getString("lSnoozeFor") ?: "SNOOZE FOR"
+        sl.textSize = 9.5f
+        sl.setTypeface(Typeface.DEFAULT_BOLD)
+        sl.setTextColor(muted)
+        val sll = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sll.setMargins(0, 0, dp(ctx, 10), 0)
+        row.addView(sl, sll)
         for (k in 0 until 4) {
-            val c = pill(ctx, if (k < chipLabels.size) chipLabels[k] else mins[k].toString(), if (k == sel) navy else grey, if (k == sel) Color.WHITE else navy)
-            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            lp.setMargins(dp(ctx, 4), dp(ctx, 8), dp(ctx, 4), 0)
-            row.addView(c, lp)
+            val c = TextView(ctx)
+            c.text = if (k < chipLabels.size) chipLabels[k] else mins[k].toString()
+            c.textSize = 10.5f
+            c.setTypeface(Typeface.DEFAULT_BOLD)
+            c.gravity = Gravity.CENTER
+            val g = GradientDrawable()
+            g.cornerRadius = dp(ctx, 12).toFloat()
+            c.background = g
+            c.setPadding(dp(ctx, 11), dp(ctx, 7), dp(ctx, 11), dp(ctx, 7))
+            val cl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            cl.setMargins(dp(ctx, 3), 0, dp(ctx, 3), 0)
+            row.addView(c, cl)
             chips.add(c)
-            c.setOnClickListener {
-                sel = k
-                for (j in 0 until 4) tint(chips[j], if (j == sel) navy else grey, if (j == sel) Color.WHITE else navy)
+        }
+        fun paintChips() {
+            for (j in 0 until 4) {
+                (chips[j].background as GradientDrawable).setColor(if (j == sel) dark else grey)
+                chips[j].setTextColor(if (j == sel) Color.WHITE else Color.parseColor("#444444"))
             }
         }
-        card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        paintChips()
+        for (k in 0 until 4) {
+            chips[k].setOnClickListener {
+                sel = k
+                paintChips()
+            }
+        }
+        val rl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        rl.topMargin = dp(ctx, 18)
+        card.addView(row, rl)
 
+        fun button(text: String, bgc: Int, fg: Int): TextView {
+            val t = TextView(ctx)
+            t.text = text
+            t.textSize = 13f
+            t.setTypeface(Typeface.DEFAULT_BOLD)
+            t.setTextColor(fg)
+            t.gravity = Gravity.CENTER
+            val g = GradientDrawable()
+            g.setColor(bgc)
+            g.cornerRadius = dp(ctx, 16).toFloat()
+            t.background = g
+            return t
+        }
         val btns = LinearLayout(ctx)
         btns.orientation = LinearLayout.HORIZONTAL
-        val snooze = pill(ctx, x.getString("lSnooze") ?: "SNOOZE", lime, navy)
-        val dismiss = pill(ctx, x.getString("lDismiss") ?: "DISMISS", Color.parseColor("#2B2B2B"), Color.WHITE)
-        val l1 = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        l1.setMargins(dp(ctx, 4), 0, dp(ctx, 4), 0)
-        btns.addView(snooze, l1)
-        btns.addView(dismiss, LinearLayout.LayoutParams(l1))
+        val snooze = button(x.getString("lSnooze") ?: "SNOOZE", lime, limeInk)
+        val dismiss = button(x.getString("lDismiss") ?: "DISMISS", dark, Color.WHITE)
+        val b1 = LinearLayout.LayoutParams(0, dp(ctx, 52), 1f)
+        b1.setMargins(0, 0, dp(ctx, 5), 0)
+        val b2 = LinearLayout.LayoutParams(0, dp(ctx, 52), 1f)
+        b2.setMargins(dp(ctx, 5), 0, 0, 0)
+        btns.addView(snooze, b1)
+        btns.addView(dismiss, b2)
         val bl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        bl.topMargin = dp(ctx, 18)
+        bl.topMargin = dp(ctx, 14)
         card.addView(btns, bl)
 
         val open = TextView(ctx)
-        open.text = x.getString("lOpen") ?: "OPEN APP"
-        open.setTextColor(Color.parseColor("#5B6577"))
+        open.text = x.getString("lOpen") ?: "OPEN SABAAR"
+        open.setTextColor(muted)
         open.setTypeface(Typeface.DEFAULT_BOLD)
-        open.textSize = 12f
+        open.textSize = 10.5f
         open.gravity = Gravity.CENTER
-        open.setPadding(0, dp(ctx, 14), 0, dp(ctx, 4))
-        card.addView(open, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        open.setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 4))
+        val ol = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ol.topMargin = dp(ctx, 4)
+        card.addView(open, ol)
 
-        root.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        val cardLp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        cardLp.setMargins(dp(ctx, 14), 0, dp(ctx, 14), dp(ctx, 30))
+        root.addView(card, cardLp)
 
         fun cancelNotification() {
             try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(nid) } catch (e: Exception) { }
@@ -248,6 +371,12 @@ object ReminderOverlay {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             PixelFormat.TRANSLUCENT
         )
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                lp.blurBehindRadius = 40
+            } catch (e: Exception) { }
+        }
         wm.addView(root, lp)
         view = root
 

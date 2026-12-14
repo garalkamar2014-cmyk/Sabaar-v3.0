@@ -14,7 +14,7 @@ class NativeAlarm {
   }
 
   static Future<void> schedule(int id, DateTime at, String taskId,
-      {String name = '', String project = '', bool ar = false, List<String>? labels, List<String>? chips}) async {
+      {String name = '', String project = '', String timeLabel = '', bool ar = false, List<String>? labels, List<String>? chips}) async {
     if (kIsWeb) return;
     String two(int n) => n.toString().padLeft(2, '0');
     final l = labels ?? const ['TASK REMINDER', 'SNOOZE FOR', 'SNOOZE', 'DISMISS', 'OPEN SABAAR'];
@@ -25,7 +25,7 @@ class NativeAlarm {
         'taskId': taskId,
         'name': name,
         'project': project,
-        'time': '${two(at.hour)}:${two(at.minute)}',
+        'time': timeLabel.isEmpty ? '${two(at.hour)}:${two(at.minute)}' : timeLabel,
         'ar': ar,
         'lTitle': l[0],
         'lSnoozeFor': l[1],

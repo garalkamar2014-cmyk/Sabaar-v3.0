@@ -189,6 +189,7 @@ class Notifier {
   static Future<void> _native(int id, DateTime at, Task t, String project) => NativeAlarm.schedule(id, at, t.id,
       name: t.name,
       project: project,
+      timeLabel: fmtTime(at.hour * 60 + at.minute),
       ar: kLang == 'ar',
       labels: [tr('TASK REMINDER'), tr('SNOOZE FOR'), tr('SNOOZE'), tr('DISMISS'), tr('OPEN SABAAR')],
       chips: [tr('5 M'), tr('10 M'), tr('30 M'), tr('1 H')]);
