@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'notifier.dart';
+import 'native_alarm.dart';
 import 'screens/project_screen.dart';
 import 'theme.dart';
 
@@ -52,11 +53,15 @@ class Reminders extends ChangeNotifier {
       } catch (_) {}
       _loaded = true;
     }
+    await applyNative();
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => check());
     if (!_observing) {
       _observing = true;
-      WidgetsBinding.instance.addObserver(_ResumeCheck(check));
+      WidgetsBinding.instance.addObserver(_ResumeCheck(() async {
+        await applyNative();
+        check();
+      }));
     }
     check();
     final pp = pendingPayload;
@@ -77,6 +82,36 @@ class Reminders extends ChangeNotifier {
   }
 
   static String _key(Task t) => '${t.id}|${t.due.year}-${t.due.month}-${t.due.day}|${t.timeMin}';
+
+  /// Applies what was tapped on the floating reminder card while the app was closed.
+  Future<void> applyNative() async {
+    final s = _s;
+    if (s == null || !_loaded) return;
+    final acts = await NativeAlarm.takeActions();
+    if (acts.isEmpty) return;
+    for (final a in acts) {
+      final p = a.split('|');
+      if (p.length < 3) continue;
+      final id = p[0];
+      Task? task;
+      for (final pr in s.allProjects) {
+        for (final t in pr.tasks) {
+          if (t.id == id) task = t;
+        }
+      }
+      if (task == null) continue;
+      final key = _key(task);
+      if (p[1] == 'dismiss') {
+        handled.add(key);
+        snoozes.remove(id);
+      } else if (p[1] == 'snooze') {
+        snoozes[id] = int.tryParse(p[2]) ?? DateTime.now().millisecondsSinceEpoch;
+        _shown.remove(key);
+      }
+    }
+    await _save();
+    Notifier.sync(s);
+  }
 
   void check() {
     final s = _s;

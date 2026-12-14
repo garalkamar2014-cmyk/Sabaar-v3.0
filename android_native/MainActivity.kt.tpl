@@ -1,53 +1,57 @@
 package __PKG__
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private fun prefs() = getSharedPreferences("sabaar_alarms", Context.MODE_PRIVATE)
+    override fun onResume() {
+        super.onResume()
+        ReminderOverlay.appVisible = true
+        ReminderOverlay.hide(this)
+    }
 
-    private fun pending(id: Int, taskId: String): PendingIntent {
-        val i = Intent(this, AlarmReceiver::class.java)
-        i.putExtra("taskId", taskId)
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
-        return PendingIntent.getBroadcast(this, id, i, flags)
+    override fun onPause() {
+        ReminderOverlay.appVisible = false
+        super.onPause()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sabaar/alarm").setMethodCallHandler { call, result ->
             try {
-                val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 when (call.method) {
                     "schedule" -> {
                         val id = (call.argument<Number>("id") ?: 0).toInt()
                         val at = (call.argument<Number>("at") ?: 0).toLong()
-                        val tid = call.argument<String>("taskId") ?: ""
-                        val show = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
-                            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
-                        am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pending(id, tid))
-                        val set = prefs().getStringSet("ids", HashSet<String>())!!.toMutableSet()
-                        set.add(id.toString() + "|" + tid)
-                        prefs().edit().putStringSet("ids", set).apply()
+                        val b = Bundle()
+                        b.putInt("id", id)
+                        b.putString("taskId", call.argument<String>("taskId") ?: "")
+                        b.putString("name", call.argument<String>("name") ?: "")
+                        b.putString("project", call.argument<String>("project") ?: "")
+                        b.putString("time", call.argument<String>("time") ?: "")
+                        b.putBoolean("ar", call.argument<Boolean>("ar") ?: false)
+                        b.putString("lTitle", call.argument<String>("lTitle") ?: "TASK REMINDER")
+                        b.putString("lSnoozeFor", call.argument<String>("lSnoozeFor") ?: "SNOOZE FOR")
+                        b.putString("lSnooze", call.argument<String>("lSnooze") ?: "SNOOZE")
+                        b.putString("lDismiss", call.argument<String>("lDismiss") ?: "DISMISS")
+                        b.putString("lOpen", call.argument<String>("lOpen") ?: "OPEN APP")
+                        val chips = call.argument<List<String>>("chips")
+                        if (chips != null) b.putStringArrayList("chips", ArrayList(chips))
+                        Alarms.schedule(this, id, at, b, false)
                         result.success(true)
                     }
                     "clear" -> {
-                        val set = prefs().getStringSet("ids", HashSet<String>())!!
-                        for (e in set) {
-                            val p = e.split("|")
-                            am.cancel(pending(p[0].toInt(), if (p.size > 1) p[1] else ""))
-                        }
-                        prefs().edit().remove("ids").apply()
+                        Alarms.clearAll(this)
                         result.success(true)
                     }
+                    "takeActions" -> result.success(Alarms.takeActions(this))
                     "canOverlay" -> result.success(if (Build.VERSION.SDK_INT >= 23) Settings.canDrawOverlays(this) else true)
                     "openOverlaySettings" -> {
                         val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName))

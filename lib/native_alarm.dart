@@ -13,11 +13,39 @@ class NativeAlarm {
     } catch (_) {}
   }
 
-  static Future<void> schedule(int id, DateTime at, String taskId) async {
+  static Future<void> schedule(int id, DateTime at, String taskId,
+      {String name = '', String project = '', bool ar = false, List<String>? labels, List<String>? chips}) async {
     if (kIsWeb) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final l = labels ?? const ['TASK REMINDER', 'SNOOZE FOR', 'SNOOZE', 'DISMISS', 'OPEN SABAAR'];
     try {
-      await _ch.invokeMethod('schedule', {'id': id, 'at': at.millisecondsSinceEpoch, 'taskId': taskId});
+      await _ch.invokeMethod('schedule', {
+        'id': id,
+        'at': at.millisecondsSinceEpoch,
+        'taskId': taskId,
+        'name': name,
+        'project': project,
+        'time': '${two(at.hour)}:${two(at.minute)}',
+        'ar': ar,
+        'lTitle': l[0],
+        'lSnoozeFor': l[1],
+        'lSnooze': l[2],
+        'lDismiss': l[3],
+        'lOpen': l[4],
+        'chips': chips ?? const ['5 M', '10 M', '30 M', '1 H'],
+      });
     } catch (_) {}
+  }
+
+  /// Things done on the floating card while the app was closed: "taskId|snooze|untilMs" or "taskId|dismiss|0".
+  static Future<List<String>> takeActions() async {
+    if (kIsWeb) return [];
+    try {
+      final r = await _ch.invokeMethod('takeActions');
+      return (r as List?)?.map((e) => '$e').toList() ?? [];
+    } catch (_) {
+      return [];
+    }
   }
 
   static Future<bool> canOverlay() async {
