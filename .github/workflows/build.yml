@@ -36,6 +36,11 @@ jobs:
       - name: Generate launcher icons
         run: dart run flutter_launcher_icons
 
+      - name: Logo resources (notification icon and splash)
+        run: |
+          mkdir -p android/app/src/main/res
+          cp -r android_res/* android/app/src/main/res/
+
       - name: App name and mail/web intents
         run: |
           MF=android/app/src/main/AndroidManifest.xml
@@ -124,6 +129,24 @@ jobs:
           }
           EOG
           echo "init script written:"; cat ~/.gradle/init.d/no-lint.gradle
+
+      - name: Compile plugins against Android 36 (file_picker needs it)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/compile-sdk.gradle <<'EOG'
+          allprojects {
+            afterEvaluate { p ->
+              def ext = p.extensions.findByName('android')
+              if (ext != null && p.name != 'app') {
+                try {
+                  def cur = ext.compileSdkVersion
+                  def n = cur != null ? cur.toString().replace('android-','') : '0'
+                  if (n.isInteger() && n.toInteger() < 36) { ext.compileSdkVersion(36) }
+                } catch (Throwable e) { println "compileSdk override skipped for ${p.name}: ${e.message}" }
+              }
+            }
+          }
+          EOG
 
       - name: Set up permanent signing key
         env:
