@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:ui' show Canvas, Color, FilterQuality, Offset, Paint, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
 import 'package:flutter/painting.dart';
@@ -23,6 +24,13 @@ class PdfService {
   static const double _k = 4; // render scale
 
   static Future<void> share(Invoice inv, Project p, Profile me) async {
+    await Printing.sharePdf(bytes: await build(inv, p, me), filename: fileName(inv));
+  }
+
+  static String fileName(Invoice inv) => '${inv.quote ? 'quote' : 'invoice'}-${inv.code.replaceAll('#', '')}.pdf';
+
+  /// The invoice or quote as PDF bytes.
+  static Future<Uint8List> build(Invoice inv, Project p, Profile me) async {
     final ar = isAr;
     final family = ar ? 'BalooBhaijaan2' : 'Inter';
     final dir = ar ? TextDirection.rtl : TextDirection.ltr;
@@ -332,7 +340,7 @@ class PdfService {
       ),
     );
 
-    await Printing.sharePdf(bytes: await doc.save(), filename: '${inv.quote ? 'quote' : 'invoice'}-${inv.code.replaceAll('#', '')}.pdf');
+    return doc.save();
   }
 
   static String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();

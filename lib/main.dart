@@ -7,6 +7,7 @@ import 'screens/splash_screen.dart';
 import 'theme.dart';
 import 'bot_head.dart';
 import 'mascot.dart';
+import 'reminders.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,7 @@ class SabaarApp extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 child ?? const SizedBox.shrink(),
                 const Positioned.fill(child: FloatingMascot()),
+                const Positioned.fill(child: ReminderOverlay()),
               ]),
             ),
           );

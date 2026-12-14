@@ -6,6 +6,9 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'models.dart';
 import 'pdf_service.dart';
+import 'docs_service.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io' show File;
 import 'screens/project_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -305,56 +308,32 @@ Future<void> promptClient(BuildContext context, Project p) async {
 Future<void> showSpaceDialog(BuildContext context) {
   final s = context.read<AppState>();
   final n = TextEditingController();
-  int sel = 0;
   return showPopup<void>(
     context,
-    (ctx) => StatefulBuilder(
-      builder: (ctx, set) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('NEW SPACE', style: inter(22, w: FontWeight.w300)),
-          const SizedBox(height: 14),
-          TField(controller: n, hint: 'Space name'),
-          const SizedBox(height: 14),
-          _label('Theme: ${kPalettes[sel].name}'),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (int i = 0; i < kPalettes.length; i++)
-                GestureDetector(
-                  onTap: () => set(() => sel = i),
-                  child: Container(
-                    width: 34,
-                    height: 32,
-                    margin: const EdgeInsetsDirectional.only(end: 7),
-                    decoration: BoxDecoration(
-                      color: kPalettes[i].teal,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: sel == i ? C.navy : const Color(0x1A1D2A4A), width: sel == i ? 2 : 1),
-                    ),
-                  ),
-                ),
-            ],
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('NEW SPACE', style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 14),
+        TField(controller: n, hint: 'Space name'),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: PBtn('CANCEL', () => Navigator.pop(ctx))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: PBtn('CREATE', () {
+              if (n.text.trim().isNotEmpty) s.addSpace(n.text.trim(), s.themeIdx < 0 ? 0 : s.themeIdx);
+              Navigator.pop(ctx);
+            }, primary: true),
           ),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: PBtn('CANCEL', () => Navigator.pop(ctx))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: PBtn('CREATE', () {
-                if (n.text.trim().isNotEmpty) s.addSpace(n.text.trim(), sel);
-                Navigator.pop(ctx);
-              }, primary: true),
-            ),
-          ]),
-        ],
-      ),
+        ]),
+      ],
     ),
   );
 }
 
-Future<void> showThemePicker(BuildContext context, Space sp) {
+Future<void> showThemePicker(BuildContext context) {
   final s = context.read<AppState>();
   return showPopup<void>(
     context,
@@ -364,12 +343,12 @@ Future<void> showThemePicker(BuildContext context, Space sp) {
       children: [
         Text('THEME', style: inter(22, w: FontWeight.w300)),
         const SizedBox(height: 4),
-        Text(sp.name, style: inter(11, color: C.muted)),
+        Text('Colors apply to the whole app', style: inter(11, color: C.muted)),
         const SizedBox(height: 14),
         for (int i = 0; i < kPalettes.length; i++)
           GestureDetector(
             onTap: () {
-              s.setSpaceTheme(sp, i);
+              s.setTheme(i);
               Navigator.pop(ctx);
             },
             child: Container(
@@ -378,7 +357,7 @@ Future<void> showThemePicker(BuildContext context, Space sp) {
               decoration: BoxDecoration(
                 color: C.popupCell,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: sp.colorIdx == i ? C.navy : Colors.transparent, width: 1.5),
+                border: Border.all(color: s.themeIdx == i ? C.navy : Colors.transparent, width: 1.5),
               ),
               child: Row(children: [
                 Expanded(child: Text(kPalettes[i].name, style: inter(12, w: FontWeight.w700, color: C.popupInk))),
@@ -1246,6 +1225,44 @@ class _InvoicePanelState extends State<_InvoicePanel> {
               onTap: () => _recordPayment(context, s, inv),
             ),
         ]),
+        if (inv.quote) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: _AttachChip(
+                label: 'ATTACH CV',
+                on: inv.attCv,
+                available: DocsService.exists(s.profile.cvPath),
+                onTap: () {
+                  if (!DocsService.exists(s.profile.cvPath)) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Upload your CV in Profile first')));
+                    return;
+                  }
+                  inv.attCv = !inv.attCv;
+                  s.touch();
+                  setState(() {});
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _AttachChip(
+                label: 'ATTACH PORTFOLIO',
+                on: inv.attPf,
+                available: DocsService.exists(s.profile.pfPath),
+                onTap: () {
+                  if (!DocsService.exists(s.profile.pfPath)) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Upload your portfolio in Profile first')));
+                    return;
+                  }
+                  inv.attPf = !inv.attPf;
+                  s.touch();
+                  setState(() {});
+                },
+              ),
+            ),
+          ]),
+        ],
         if (!inv.quote) ...[
           const SizedBox(height: 8),
           Row(children: [
@@ -1304,6 +1321,23 @@ Future<void> _sendByEmail(BuildContext context, AppState s, Invoice inv, Project
   final body = ar
       ? 'مرحباً ${p.client}،\n\nمرفق $what ${inv.code} بمبلغ ${money(amount)} ${inv.cur}.\n${inv.quote ? 'صالح حتى' : 'تاريخ الاستحقاق'}: ${dPill(inv.due)}.\n\nشكراً لك،\n${s.profile.name}'
       : 'Hello ${p.client},\n\nPlease find ${what.toLowerCase()} ${inv.code} for ${money(amount)} ${inv.cur}.\n${inv.quote ? 'Valid until' : 'Due date'}: ${dPill(inv.due)}.\n\nThank you,\n${s.profile.name}';
+  final extra = <String>[
+    if (inv.quote && inv.attCv && DocsService.exists(s.profile.cvPath)) s.profile.cvPath,
+    if (inv.quote && inv.attPf && DocsService.exists(s.profile.pfPath)) s.profile.pfPath,
+  ];
+  if (extra.isNotEmpty) {
+    // an email with attachments goes through the share sheet (pick your email app there)
+    try {
+      final bytes = await PdfService.build(inv, p, s.profile);
+      final dir = await getTemporaryDirectory();
+      final pdf = File('${dir.path}/${PdfService.fileName(inv)}');
+      await pdf.writeAsBytes(bytes);
+      await DocsService.share([pdf.path, ...extra], subject: subject, text: body);
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not prepare the email ($e)')));
+    }
+    return;
+  }
   final uri = Uri.parse('mailto:$email?subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}');
   var ok = false;
   try {
@@ -1641,4 +1675,31 @@ class _TaskTimerBoxState extends State<TaskTimerBox> {
       ]),
     );
   }
+}
+
+
+class _AttachChip extends StatelessWidget {
+  final String label;
+  final bool on, available;
+  final VoidCallback onTap;
+  const _AttachChip({required this.label, required this.on, required this.available, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: on ? C.limeBright : C.popupCell,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: on ? C.navy : Colors.transparent, width: 1.4),
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(on ? Icons.check_circle_rounded : Icons.attach_file_rounded, size: 16, color: available ? C.popupInk : C.muted),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(10, w: FontWeight.w800, color: available ? C.popupInk : C.muted))),
+          ]),
+        ),
+      );
 }

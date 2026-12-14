@@ -21,7 +21,7 @@ class FloatingMascot extends StatefulWidget {
   State<FloatingMascot> createState() => _FloatingMascotState();
 }
 
-class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProviderStateMixin {
+class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const double _size = 92;
   static const _key = 'sabaar_mascot';
   final brain = BotBrain.i;
@@ -61,6 +61,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
   void initState() {
     super.initState();
     brain.addListener(_onBrain);
+    WidgetsBinding.instance.addObserver(this);
     phys = createTicker(_physStep);
     _load();
     tick = Timer.periodic(const Duration(milliseconds: 140), (_) => _think());
@@ -68,12 +69,27 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    for (final t in _readTimers) {
+      t.cancel();
+    }
     brain.removeListener(_onBrain);
     phys.dispose();
     tick?.cancel();
     tempTimer?.cancel();
     bubbleTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted && brain.enabled && !brain.aiOpen) {
+      brain.lastTouch = DateTime.now();
+      yawned = false;
+      ctrl.play(BotAction.wave);
+      _say('Welcome back!');
+      nextAuto = DateTime.now().add(const Duration(seconds: 20));
+    }
   }
 
   void _onBrain() {
@@ -137,15 +153,14 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     if (!asleep && !dragging && !walking && temp == null && bubble == null) {
       // things it does on its own
       if (now.isAfter(nextAuto)) {
-        const acts = [BotAction.giggle, BotAction.wave, BotAction.dance, BotAction.spin, BotAction.wave, BotAction.giggle, BotAction.celebrate];
+        const acts = [BotAction.giggle, BotAction.wave, BotAction.dance, BotAction.spin, BotAction.wink, BotAction.giggle, BotAction.nod, BotAction.shake, BotAction.think, BotAction.celebrate, BotAction.wink];
         ctrl.play(acts[rnd.nextInt(acts.length)]);
         nextAuto = now.add(Duration(seconds: 12 + rnd.nextInt(14)));
       } else if (now.isAfter(nextTip)) {
         _tip();
         nextTip = now.add(Duration(seconds: 45 + rnd.nextInt(40)));
       } else if (_hasLate && now.isAfter(nextWorry)) {
-        _react(BotMood.worried, ms: 4200);
-        _say('Some work is late');
+        _readLate();
         nextWorry = now.add(Duration(seconds: 140 + rnd.nextInt(80)));
       }
     }
@@ -202,6 +217,8 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     });
   }
 
+  double _talk() => bubble == null ? 0 : (0.35 + 0.4 * math.sin(DateTime.now().millisecondsSinceEpoch / 70.0)).abs().clamp(0.0, 1.0).toDouble();
+
   String? _timerText() {
     final r = _s?.runningTimer;
     if (r == null) return null;
@@ -209,6 +226,50 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     String two(int n) => n.toString().padLeft(2, '0');
     final h = sec ~/ 3600, m = (sec % 3600) ~/ 60, s = sec % 60;
     return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+  }
+
+  final List<Timer> _readTimers = [];
+
+  /// Reads the late work out loud: first the count, then each late invoice, then the late tasks.
+  void _readLate() {
+    final s = _s;
+    if (s == null) return;
+    for (final t in _readTimers) {
+      t.cancel();
+    }
+    _readTimers.clear();
+    final ar = kLang == 'ar';
+    final lines = <String>[];
+    final inv = s.overdue;
+    if (inv.isNotEmpty) {
+      lines.add('Late invoices: ${inv.length}');
+      for (final i in inv.take(3)) {
+        final pr = s.project(i.projectId);
+        final who = (pr == null) ? '' : (pr.client.isNotEmpty ? pr.client : pr.name);
+        final days = s.today.difference(dayOf(i.due)).inDays;
+        final amount = '${money(i.balance)} ${i.cur}';
+        lines.add(ar
+            ? 'فاتورة ${i.code} · $who · $amount · متأخرة منذ ${arCount(days, 'يوم', 'يومين', 'أيام', 'يوماً')}'
+            : 'Invoice ${i.code} · $who · $amount · $days ${days == 1 ? 'day' : 'days'} late');
+      }
+      if (inv.length > 3) lines.add(ar ? 'و ${inv.length - 3} فواتير أخرى' : '+ ${inv.length - 3} more invoices');
+    }
+    final late = s.projects.expand((p) => p.tasks.map((t) => (p: p, t: t))).where((e) => !e.t.done && dayOf(e.t.due).isBefore(s.today)).toList();
+    if (late.isNotEmpty) {
+      lines.add('Late tasks: ${late.length}');
+      for (final e in late.take(2)) {
+        lines.add('${e.t.name} · ${e.p.name}');
+      }
+    }
+    if (lines.isEmpty) return;
+    _react(BotMood.worried, ms: 3600 * lines.length + 600);
+    var delay = 0;
+    for (final l in lines) {
+      _readTimers.add(Timer(Duration(milliseconds: delay), () {
+        if (mounted) _say(l, seconds: 4);
+      }));
+      delay += 3600;
+    }
   }
 
   void _tip() {
@@ -246,8 +307,11 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
         ctrl.play(BotAction.celebrate);
         _say('New project!');
       } else if (tasks.length > sTasks!) {
-        ctrl.play(BotAction.giggle);
+        ctrl.play(BotAction.nod);
         _say('New task added');
+      } else if (tasks.length < sTasks! || projects < sProjects!) {
+        ctrl.play(BotAction.shake);
+        _say('Removed');
       } else if (timer && sTimer == false) {
         _say('Timer is running');
       }
@@ -427,7 +491,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
               scale: dragging ? 1.12 : 1,
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,
-              child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: walking, controller: ctrl, timerOf: _timerText)),
+              child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: walking, controller: ctrl, timerOf: _timerText, talkOf: _talk)),
             ),
           ),
         ),

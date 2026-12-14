@@ -84,7 +84,7 @@ class _SpaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = space.color.computeLuminance() < 0.15;
+    final dark = C.teal.computeLuminance() < 0.15;
     final mine = s.allProjects.where((p) => p.spaceId == space.id && !p.trashed).toList();
     final projects = mine.length;
     final tasks = mine.fold<int>(0, (a, p) => a + p.tasks.length);
@@ -96,7 +96,6 @@ class _SpaceCard extends StatelessWidget {
         s.setTab(0);
         Navigator.of(context).popUntil((r) => r.isFirst);
       },
-      onLongPress: () => showThemePicker(context, space),
       child: Container(
         height: 106,
         padding: const EdgeInsets.all(13),
@@ -109,8 +108,8 @@ class _SpaceCard extends StatelessWidget {
               width: 111,
               height: 79,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: space.color, borderRadius: BorderRadius.circular(25)),
-              child: Cactus(size: 32, color: dark ? Colors.white : space.palette.navy, dot: space.color),
+              decoration: BoxDecoration(color: C.teal, borderRadius: BorderRadius.circular(25)),
+              child: Cactus(size: 32, color: dark ? Colors.white : C.navy, dot: C.teal),
             ),
             const SizedBox(width: 16),
             Expanded(

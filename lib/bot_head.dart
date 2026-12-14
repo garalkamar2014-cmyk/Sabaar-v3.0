@@ -9,7 +9,7 @@ import 'theme.dart';
 
 enum BotMood { idle, happy, worried, focused, sleepy, surprised, listening, love, dizzy }
 
-enum BotAction { none, dance, celebrate, spin, yawn, giggle, wave }
+enum BotAction { none, dance, celebrate, spin, yawn, giggle, wave, wink, nod, shake, think }
 
 /// Lets other widgets make the bot do something ("play it once").
 class BotController {
@@ -86,6 +86,10 @@ double _dur(BotAction a) => switch (a) {
       BotAction.yawn => 2.2,
       BotAction.giggle => 0.9,
       BotAction.wave => 2.4,
+      BotAction.wink => 1.2,
+      BotAction.nod => 1.0,
+      BotAction.shake => 1.3,
+      BotAction.think => 2.6,
       BotAction.none => 1,
     };
 
@@ -113,6 +117,9 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
   double nextBlink = 2.5, blinkAt = -9, nextLook = 1.5, nextHop = 8, hopAt = -9, actionAt = -99;
   BotAction action = BotAction.none;
   Offset wander = Offset.zero;
+  Offset cur = Offset.zero; // eased look direction
+  double lastS = 0;
+  bool pendingBlink = false;
 
   @override
   void initState() {
@@ -130,12 +137,24 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
       }
       if (s > nextBlink) {
         blinkAt = s;
-        nextBlink = s + 2.5 + rnd.nextDouble() * 3;
+        if (!pendingBlink && rnd.nextDouble() < 0.25) {
+          pendingBlink = true; // a quick second blink
+          nextBlink = s + 0.3;
+        } else {
+          pendingBlink = false;
+          nextBlink = s + 2.5 + rnd.nextDouble() * 3;
+        }
       }
       if (s > nextLook) {
         wander = Offset((rnd.nextDouble() - 0.5) * 1.6, (rnd.nextDouble() - 0.5) * 0.9);
-        nextLook = s + 1.2 + rnd.nextDouble() * 2.5;
+        nextLook = s + 0.6 + rnd.nextDouble() * 2.8;
       }
+      // the eyes and head follow smoothly, with a little overshoot-free ease
+      final dt = (s - lastS).clamp(0.0, 0.1).toDouble();
+      lastS = s;
+      final goal = widget.look == Offset.zero ? wander : widget.look;
+      final k = 1 - math.exp(-dt * (widget.look == Offset.zero ? 6.0 : 11.0));
+      cur = cur + (goal - cur) * k;
       if (s > nextHop) {
         hopAt = s;
         nextHop = s + 8 + rnd.nextDouble() * 8;
@@ -176,6 +195,18 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
   }
 }
 
+/// One jump: crouch (0-0.16), stretch in the air, squash and settle on landing. p goes 0..1.
+(double, double) _jump(double p, double h) {
+  if (p <= 0 || p >= 1) return (0.0, 1.0);
+  if (p < 0.16) return (0.0, 1 - 0.14 * math.sin(p / 0.16 * math.pi / 2));
+  if (p < 0.6) {
+    final k = (p - 0.16) / 0.44;
+    return (h * math.sin(k * math.pi), 1 + 0.1 * math.cos(k * math.pi));
+  }
+  final k = (p - 0.6) / 0.4;
+  return (0.0, 1 - 0.13 * math.exp(-4 * k) * math.cos(k * math.pi * 3));
+}
+
 double _pr(int i, [int k = 0]) => ((math.sin(i * 127.1 + k * 311.7) * 43758.5453).abs()) % 1;
 
 class _BotPainter extends CustomPainter {
@@ -213,28 +244,52 @@ class _BotPainter extends CustomPainter {
     final shell = C.navy;
     final rim = _lt(C.teal, 0.3);
     final glow = C.limeBright;
-    final lk = Offset(look.dx.clamp(-1.0, 1.0).toDouble(), look.dy.clamp(-1.0, 1.0).toDouble());
+    final lk = Offset(state.cur.dx.clamp(-1.0, 1.0).toDouble(), state.cur.dy.clamp(-1.0, 1.0).toDouble());
 
     // glow behind (used on the dark assistant page)
     if (halo) {
       canvas.drawCircle(const Offset(50, 52), 52, Paint()..shader = RadialGradient(colors: [glow.withOpacity(0.28), glow.withOpacity(0)]).createShader(Rect.fromCircle(center: const Offset(50, 52), radius: 52)));
     }
 
-    // movement
-    final hopP = ((t - state._hopAtSafe) / 0.7).clamp(0.0, 1.0);
-    var hop = hopP >= 1 ? 0.0 : math.sin(hopP * math.pi) * 11;
-    if (act == BotAction.celebrate) hop += math.sin(ap * math.pi * 4).abs() * 15 * (1 - ap * 0.4);
-    if (act == BotAction.dance) hop += math.sin(ap * math.pi * 10).abs() * 6;
-    if (act == BotAction.giggle) hop += math.sin(ap * math.pi * 4).abs() * 4;
-    if (walking) hop += math.sin(t * 14).abs() * 4;
+    // movement: jumps with a crouch before, a stretch in the air and a squash on landing
+    var lift = 0.0, sqY = 1.0;
+    final hopP = ((t - state._hopAtSafe) / 0.9);
+    if (hopP > 0 && hopP < 1) {
+      final j = _jump(hopP, 11);
+      lift = j.$1;
+      sqY = j.$2;
+    }
+    if (act == BotAction.celebrate) {
+      final j = _jump((ap * 3) % 1, 16);
+      lift = j.$1;
+      sqY = j.$2;
+    } else if (act == BotAction.giggle) {
+      final j = _jump((ap * 2) % 1, 6);
+      lift = j.$1;
+      sqY = j.$2;
+    } else if (act == BotAction.dance) {
+      lift = math.sin(ap * math.pi * 10).abs() * 6;
+      sqY = 1 + 0.045 * math.cos(ap * math.pi * 20);
+    } else if (act == BotAction.wave) {
+      lift = math.sin(ap * math.pi * 6).abs() * 1.6;
+    } else if (act == BotAction.nod) {
+      lift = -math.sin(ap * math.pi * 4).abs() * 2.6;
+      sqY = 1 - 0.03 * math.sin(ap * math.pi * 4).abs();
+    }
+    if (walking) {
+      lift += math.sin(t * 14).abs() * 3.5;
+      sqY *= 1 + 0.03 * math.sin(t * 28);
+    }
     final calm = mood == BotMood.sleepy ? 0.4 : 1.0;
-    final bob = math.sin(t * 2.1) * 2.2 * calm + (dragging ? -4 : 0);
-    final dy = bob - hop;
+    sqY *= 1 + 0.014 * calm * math.sin(t * 2.4); // breathing
+    final sqX = 1 / math.sqrt(sqY);
+    final bob = math.sin(t * 2.1) * 1.6 * calm + (dragging ? -4 : 0);
+    final dy = bob - lift;
     var tilt = lk.dx * 0.05 + math.sin(t * 1.3) * 0.015 + (mood == BotMood.worried ? -0.05 : 0) + (dragging ? math.sin(t * 14) * 0.06 : 0);
     if (act == BotAction.dance) tilt += math.sin(ap * math.pi * 10) * 0.14;
     if (act == BotAction.giggle) tilt += math.sin(ap * math.pi * 12) * 0.06;
     if (act == BotAction.wave) tilt += math.sin(ap * math.pi * 10) * 0.05;
-    if (act == BotAction.wave) hop += math.sin(ap * math.pi * 6).abs() * 2;
+    if (act == BotAction.think) tilt += -0.07 * math.sin(ap * math.pi);
     if (walking) tilt += math.sin(t * 7) * 0.07;
     if (mood == BotMood.dizzy) tilt += math.sin(t * 6) * 0.12;
 
@@ -243,6 +298,9 @@ class _BotPainter extends CustomPainter {
     canvas.drawOval(Rect.fromCenter(center: const Offset(50, 96), width: 50 * sh, height: 7 * sh), Paint()..color = const Color(0x40000000)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
 
     canvas.save();
+    canvas.translate(50, 96);
+    canvas.scale(sqX, sqY);
+    canvas.translate(-50, -96);
     canvas.translate(50, 56 + dy);
     canvas.rotate(tilt);
     canvas.translate(-50, -56);
@@ -250,6 +308,8 @@ class _BotPainter extends CustomPainter {
     // ---- the 3D model (pre-rendered views, picked by the way the head is turned) ----
     var yawDeg = lk.dx * 34;
     if (act == BotAction.spin) yawDeg = ap * 360;
+    if (act == BotAction.shake) yawDeg = math.sin(ap * math.pi * 4) * 32 * (1 - ap * 0.3);
+    if (act == BotAction.think) yawDeg = -24 * math.sin(ap * math.pi).clamp(0.0, 1.0);
     final armsUp = act == BotAction.celebrate || act == BotAction.dance || act == BotAction.wave || mood == BotMood.happy;
     final fr = BotAssets.pick(yawDeg, armsUp);
     final img = fr == null ? null : BotAssets.images[fr.asset];
@@ -317,6 +377,26 @@ class _BotPainter extends CustomPainter {
       canvas.drawOval(Rect.fromCenter(center: Offset(73 + lookX * 0.4, 56), width: 8, height: 4.5), cp);
     }
 
+    if (act == BotAction.wink) {
+      eye(exL, 14 * blink, 12);
+      canvas.drawPath(Path()..moveTo(exR - 6.5, ey + 3)..quadraticBezierTo(exR, ey - 8, exR + 6.5, ey + 3), stroke..strokeWidth = 3.6);
+      canvas.drawPath(Path()..moveTo(41, 55)..quadraticBezierTo(50, 66, 59, 55)..close(), fill);
+      cheeks();
+      return;
+    }
+    if (act == BotAction.think) {
+      canvas.save();
+      canvas.translate(-3, -4);
+      eye(exL, 14 * blink, 12);
+      eye(exR, 14 * blink, 12);
+      canvas.restore();
+      canvas.drawLine(const Offset(44, 58), const Offset(54, 57), stroke..strokeWidth = 3);
+      for (int i = 0; i < 3; i++) {
+        final a = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(t * 6 - i * 1.2));
+        canvas.drawCircle(Offset(66 + i * 5.0, 33 - i * 2.0), 1.7, Paint()..color = glow.withOpacity(a));
+      }
+      return;
+    }
     if (act == BotAction.yawn) {
       final k = math.sin(ap * math.pi);
       for (final cx in [exL, exR]) {

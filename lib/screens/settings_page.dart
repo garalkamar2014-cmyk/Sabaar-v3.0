@@ -107,6 +107,15 @@ class SettingsPage extends StatelessWidget {
           },
         ),
         SettingRow(
+          title: 'Colors',
+          sub: 'Color theme of the whole app',
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final col in [C.navy, C.teal, C.lime])
+              Container(width: 14, height: 14, margin: const EdgeInsetsDirectional.only(start: 4), decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(5))),
+          ]),
+          onTap: () => showThemePicker(context),
+        ),
+        SettingRow(
           title: 'Wallpaper',
           sub: 'Pick a landscape for the app background',
           trailing: Pill(s.wallpaper == 0 ? 'NONE' : '${s.wallpaper} / 10', bg: C.tealSoft, fg: C.ink),

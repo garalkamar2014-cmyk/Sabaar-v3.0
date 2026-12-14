@@ -146,6 +146,8 @@ class Invoice {
   double taxPct; // tax / VAT in percent
   String notes;
   bool quote; // a price offer that is not an invoice yet
+  bool attCv; // quote: send the CV along
+  bool attPf; // quote: send the portfolio along
   String get cur => currency.isEmpty ? kCurrency : currency;
   Invoice({
     required this.id,
@@ -160,6 +162,8 @@ class Invoice {
     this.taxPct = 0,
     this.notes = '',
     this.quote = false,
+    this.attCv = false,
+    this.attPf = false,
   }) : payments = payments ?? [];
 
   double get subtotal => lines.fold(0.0, (a, l) => a + l.total);
@@ -187,6 +191,8 @@ class Invoice {
         'tax': taxPct,
         'notes': notes,
         'quote': quote,
+        'acv': attCv,
+        'apf': attPf,
       };
 
   factory Invoice.fromJson(Map<String, dynamic> j) {
@@ -203,6 +209,8 @@ class Invoice {
       taxPct: ((j['tax'] ?? 0) as num).toDouble(),
       notes: (j['notes'] ?? '') as String,
       quote: (j['quote'] ?? false) as bool,
+      attCv: (j['acv'] ?? false) as bool,
+      attPf: (j['apf'] ?? false) as bool,
     );
     // invoices saved before partial payments existed: "paid" meant fully paid
     if ((j['paid'] ?? false) as bool && inv.payments.isEmpty && inv.total > 0) {
@@ -374,7 +382,8 @@ class Profile {
   String logo; // base64 logo shown on invoices
   String payInfo; // bank / payment details shown on invoices
   String terms; // default notes of a new invoice
-  Profile(this.name, this.city, this.phone, {this.email = '', this.title = '', this.avatar = '', this.logo = '', this.payInfo = '', this.terms = ''});
+  String cvPath, cvName, pfPath, pfName; // CV and portfolio files kept in the app
+  Profile(this.name, this.city, this.phone, {this.cvPath = '', this.cvName = '', this.pfPath = '', this.pfName = '', this.email = '', this.title = '', this.avatar = '', this.logo = '', this.payInfo = '', this.terms = ''});
 
   Uint8List? get logoBytes {
     if (logo.isEmpty) return null;
@@ -485,6 +494,7 @@ class AppState extends ChangeNotifier {
   // appearance (global): 'light', 'dark' or 'auto' (dark between darkFromMin and darkToMin)
   String themeMode = 'light';
   int wallpaper = 0;
+  int themeIdx = -1; // app-wide colour theme (index into kPalettes); -1 = not chosen yet
   int darkFromMin = 19 * 60;
   int darkToMin = 6 * 60;
   Timer? _themeTimer;
@@ -622,7 +632,7 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _toJson() => {
-        'profile': {'n': profile.name, 'c': profile.city, 'p': profile.phone, 'e': profile.email, 't': profile.title, 'a': profile.avatar, 'lg': profile.logo, 'pi': profile.payInfo, 'tm': profile.terms},
+        'profile': {'n': profile.name, 'c': profile.city, 'p': profile.phone, 'e': profile.email, 't': profile.title, 'a': profile.avatar, 'lg': profile.logo, 'pi': profile.payInfo, 'tm': profile.terms, 'cv': profile.cvPath, 'cvn': profile.cvName, 'pf': profile.pfPath, 'pfn': profile.pfName},
         'cur': currentSpace,
         'spaces': spaces.map((s) => s.toJson()).toList(),
         'projects': allProjects.map((p) => p.toJson()).toList(),
@@ -644,6 +654,7 @@ class AppState extends ChangeNotifier {
           'na': notifAsked,
           'thm': themeMode,
           'wp': wallpaper,
+          'th': themeIdx,
           'dfm': darkFromMin,
           'dtm': darkToMin,
         },
@@ -661,6 +672,10 @@ class AppState extends ChangeNotifier {
       logo: (pr['lg'] ?? '') as String,
       payInfo: (pr['pi'] ?? '') as String,
       terms: (pr['tm'] ?? '') as String,
+      cvPath: (pr['cv'] ?? '') as String,
+      cvName: (pr['cvn'] ?? '') as String,
+      pfPath: (pr['pf'] ?? '') as String,
+      pfName: (pr['pfn'] ?? '') as String,
     );
     currentSpace = (j['cur'] ?? '') as String;
     spaces
@@ -692,6 +707,7 @@ class AppState extends ChangeNotifier {
     themeMode = (st['thm'] ?? 'light') as String;
     wallpaper = ((st['wp'] ?? 0) as num).toInt().clamp(0, 10);
     kWallpaper.value = wallpaper;
+    themeIdx = ((st['th'] ?? -1) as num).toInt();
     darkFromMin = (st['dfm'] ?? 1140) as int;
     darkToMin = (st['dtm'] ?? 360) as int;
     // older data kept these settings globally: copy them into every space that has none of its own
@@ -736,7 +752,8 @@ class AppState extends ChangeNotifier {
 
   void _applyTheme() {
     final sp = spaces.firstWhere((s) => s.id == currentSpace, orElse: () => spaces.first);
-    C.apply(sp.palette);
+    if (themeIdx < 0) themeIdx = sp.colorIdx; // first run after the update: keep the look it had
+    C.apply(kPalettes[themeIdx % kPalettes.length]);
     kCurrency = sp.currency;
     kHaptics = haptics;
     kLang = lang;
@@ -1231,6 +1248,39 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- helpers used by the voice assistant ----------
+  /// Re-checks whether a project is active or finished after its tasks changed.
+  void refreshStatus(Project p) {
+    _syncStatus(p);
+    notifyListeners();
+  }
+
+  Task makeTask(Project p, {required String name, DateTime? due, double price = 0, String cur = '', Prio prio = Prio.normal, int? timeMin}) {
+    final t = Task(id: _id(), name: name, due: due ?? today.add(const Duration(days: 1)), price: price, currency: cur == kCurrency ? '' : cur, prio: prio, timeMin: timeMin);
+    p.tasks.add(t);
+    _syncStatus(p);
+    notifyListeners();
+    return t;
+  }
+
+  /// An invoice or quote built from lines the user dictated.
+  Invoice makeInvoice(Project p, {required bool quote, required List<Line> lines, String? currency, DateTime? due}) {
+    final inv = Invoice(
+      id: _id(),
+      number: quote ? nextQuoteNo : nextInvoiceNo,
+      projectId: p.id,
+      spaceId: p.spaceId,
+      due: due ?? today.add(Duration(days: quote ? 14 : dueDays)),
+      currency: (currency == null || currency == kCurrency) ? '' : currency,
+      lines: lines,
+      notes: profile.terms,
+      quote: quote,
+    );
+    allInvoices.add(inv);
+    notifyListeners();
+    return inv;
+  }
+
   // ---------- spaces ----------
   Space addSpace(String name, int colorIdx) {
     final cur = spaces.isEmpty ? null : space;
@@ -1249,10 +1299,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSpaceTheme(Space sp, int idx) {
-    sp.colorIdx = idx;
+  void setTheme(int idx) {
+    themeIdx = idx % kPalettes.length;
     _applyTheme();
     notifyListeners();
+    rebuildAll();
   }
 
   void renameSpace(Space sp, String name) {

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'ai_actions.dart';
 import 'ai_service.dart';
 import 'dialogs.dart';
 import 'l10n.dart';
@@ -68,7 +69,8 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
   bool busy = false;
   String err = '';
   String base = '';
-  AiPlan? plan;
+  AiCommand? plan;
+  List<String>? applied; // results after the plan was carried out
 
   // animation state
   late final Ticker _ticker;
@@ -241,7 +243,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
       listening = false;
     });
     try {
-      final r = await AiService.plan(q, s);
+      final r = await AiService.command(q, s);
       if (mounted) setState(() => plan = r);
     } on AiException catch (e) {
       if (mounted) setState(() => err = e.message);
@@ -370,82 +372,121 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  Widget _review(AppState s, AiPlan p) {
-    final exists = p.project.isNotEmpty && s.projects.any((x) => x.name.trim().toLowerCase() == p.project.trim().toLowerCase());
+  Widget _actionCard(AiAction a) {
+    final accent = a.skip ? const Color(0xFFFFB4A8) : (a.danger ? const Color(0xFFFF9C94) : C.limeBright);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _glass(
+        radius: 24,
+        fill: 0.09,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Pill(a.badge, bg: accent, fg: C.navy, size: 9, hPad: 12),
+          const SizedBox(height: 9),
+          Text(a.title, style: inter(17, w: FontWeight.w700, color: Colors.white)),
+          for (final l in a.lines)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(l, style: inter(12.5, w: FontWeight.w400, color: Colors.white.withOpacity(0.82))),
+            ),
+          if (a.warn != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: Text(a.warn!, style: inter(11.5, w: FontWeight.w600, color: const Color(0xFFFFC9A8))),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _bottomButtons({required Widget left, required Widget right}) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 4, 22, 18),
+        child: Row(children: [Expanded(child: left), const SizedBox(width: 10), Expanded(flex: 2, child: right)]),
+      );
+
+  Widget _backBtn() => GestureDetector(
+        onTap: () => setState(() => plan = null),
+        child: _glass(radius: 26, padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child: Text('BACK', style: inter(12, w: FontWeight.w700, color: Colors.white)))),
+      );
+
+  Widget _review(AppState s, AiCommand p) {
+    // 1) after applying: what happened
+    if (applied != null) {
+      return Column(children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
+            child: _glass(
+              radius: 28,
+              fill: 0.10,
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Pill('DONE', bg: C.limeBright, fg: C.navy, size: 9, hPad: 12),
+                const SizedBox(height: 12),
+                for (final l in applied!)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Text(l, style: inter(14, w: FontWeight.w500, color: l.startsWith('✗') ? const Color(0xFFFFB4A8) : Colors.white)),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+        _bottomButtons(
+          left: GestureDetector(
+            onTap: () => setState(() {
+              plan = null;
+              applied = null;
+              txt.clear();
+            }),
+            child: _glass(radius: 26, padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child: Text('ASK MORE', style: inter(12, w: FontWeight.w700, color: Colors.white)))),
+          ),
+          right: Pressable(
+            onTap: () => Navigator.pop(context, p.openProjectId),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(color: C.limeBright, borderRadius: BorderRadius.circular(26)),
+              child: Center(child: Text('CLOSE', style: inter(12, w: FontWeight.w800, color: C.navy))),
+            ),
+          ),
+        ),
+      ]);
+    }
+    final doable = p.actions.where((a) => !a.skip).toList();
     return Column(children: [
       Expanded(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-          child: _glass(
-            radius: 28,
-            fill: 0.10,
-            padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Pill(exists ? 'ADD TO EXISTING' : 'NEW PROJECT', bg: exists ? C.limeBright : C.teal, fg: C.navy, size: 9, hPad: 12),
-              ]),
-              const SizedBox(height: 10),
-              Text(p.project.isEmpty ? 'NEW PROJECT' : p.project.toUpperCase(), style: inter(22, w: FontWeight.w700, color: Colors.white)),
-              if (p.client.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(p.client, style: inter(12.5, w: FontWeight.w300, color: Colors.white.withOpacity(0.8))),
-              ],
-              const SizedBox(height: 14),
-              if (p.tasks.isEmpty)
-                Text('No tasks', style: inter(12, color: Colors.white.withOpacity(0.6)))
-              else
-                for (final tk in p.tasks)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.radio_button_unchecked_rounded, size: 16, color: Colors.white.withOpacity(0.8))),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(tk.name, style: inter(14, w: FontWeight.w500, color: Colors.white)),
-                          const SizedBox(height: 5),
-                          Wrap(spacing: 6, runSpacing: 5, children: [
-                            Pill(dPill(tk.due ?? s.today.add(const Duration(days: 1))), bg: C.lime, fg: C.navy, size: 9, hPad: 10),
-                            if (tk.price > 0) Pill('${money(tk.price)} ${tk.cur}', bg: C.limeBright, fg: C.navy, size: 9, hPad: 10),
-                            if (tk.prio != Prio.normal) Pill(prioLabel(tk.prio), bg: prioBg(tk.prio), fg: prioFg(tk.prio), size: 9, hPad: 10),
-                          ]),
-                        ]),
-                      ),
-                    ]),
-                  ),
-            ]),
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (p.reply.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _glass(
+                  radius: 24,
+                  fill: 0.12,
+                  padding: const EdgeInsets.all(16),
+                  child: Text(p.reply, style: inter(15, w: FontWeight.w400, color: Colors.white, h: 1.35)),
+                ),
+              ),
+            for (final a in p.actions) _actionCard(a),
+          ]),
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(22, 4, 22, 18),
-        child: Row(children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => plan = null),
-              child: _glass(
-                radius: 26,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Center(child: Text('BACK', style: inter(12, w: FontWeight.w700, color: Colors.white))),
+      _bottomButtons(
+        left: _backBtn(),
+        right: doable.isEmpty
+            ? const SizedBox.shrink()
+            : Pressable(
+                onTap: () {
+                  final res = AiActions.apply(p, s);
+                  setState(() => applied = res);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(color: C.limeBright, borderRadius: BorderRadius.circular(26)),
+                  child: Center(child: Text(doable.length == 1 ? 'APPLY' : 'APPLY ALL (${doable.length})', style: inter(12, w: FontWeight.w800, color: C.navy))),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 2,
-            child: Pressable(
-              onTap: () {
-                final made = s.addPlannedProject(name: p.project, clientName: p.client, existing: p.existing, tasks: p.tasks);
-                Navigator.pop(context, made.id);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(color: C.limeBright, borderRadius: BorderRadius.circular(26)),
-                child: Center(child: Text('CREATE', style: inter(12, w: FontWeight.w800, color: C.navy))),
-              ),
-            ),
-          ),
-        ]),
       ),
     ]);
   }
@@ -477,7 +518,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 44),
           child: Text(
-            'Say or type a project and its tasks. Dates and prices are welcome.',
+            'Ask me anything: create projects and tasks, edit invoices, record payments, start timers ...',
             textAlign: TextAlign.center,
             style: inter(11, color: Colors.white.withOpacity(0.5)),
           ),

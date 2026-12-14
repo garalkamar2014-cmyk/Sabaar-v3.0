@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:provider/provider.dart';
 import 'ai_panel.dart';
 import 'bot_head.dart';
+import 'reminders.dart';
 import 'dialogs.dart';
 import 'models.dart';
 import 'screens/project_screen.dart';
@@ -35,7 +36,10 @@ class _NavLayerState extends State<NavLayer> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => BotBrain.i.setEnabled(true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      BotBrain.i.setEnabled(true);
+      Reminders.i.start(context.read<AppState>());
+    });
   }
 
   void _close() => setState(() => open = false);

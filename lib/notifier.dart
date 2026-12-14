@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'models.dart';
 import 'theme.dart' show kLang, fmtTime, money;
 import 'l10n.dart' show arCount;
+import 'reminders.dart';
 
 /// Local (on-device) reminders: no server needed.
 /// Everything is re-scheduled whenever the data changes, so the texts stay current.
@@ -23,8 +24,15 @@ class Notifier {
     if (kIsWeb) return; // reminders are phone-only
     try {
       tzdata.initializeTimeZones();
-      await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('ic_stat_sabaar')));
+      await _p.initialize(
+        const InitializationSettings(android: AndroidInitializationSettings('ic_stat_sabaar')),
+        onDidReceiveNotificationResponse: (r) => Reminders.i.openFromPayload(r.payload),
+      );
       _ready = true;
+      try {
+        final d = await _p.getNotificationAppLaunchDetails();
+        if (d?.didNotificationLaunchApp == true) Reminders.i.pendingPayload = d?.notificationResponse?.payload;
+      } catch (_) {}
     } catch (e) {
       initError = '$e';
     }
@@ -52,7 +60,14 @@ class Notifier {
 
   static bool _same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
-  static Future<void> _at(int id, tz.TZDateTime when, String title, String body, String channel, String channelName) async {
+  static Future<void> cancelTask(String taskId) async {
+    if (!_ready) return;
+    try {
+      await _p.cancel(_taskId(taskId));
+    } catch (_) {}
+  }
+
+  static Future<void> _at(int id, tz.TZDateTime when, String title, String body, String channel, String channelName, {String? payload}) async {
     if (when.isBefore(tz.TZDateTime.now(tz.UTC).add(const Duration(seconds: 5)))) return;
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -61,6 +76,7 @@ class Notifier {
         importance: Importance.high,
         priority: Priority.high,
         icon: 'ic_stat_sabaar',
+        largeIcon: const DrawableResourceAndroidBitmap('notif_large'),
         color: const Color(0xFF1F2E4D),
         styleInformation: BigTextStyleInformation(body),
       ),
@@ -75,6 +91,7 @@ class Notifier {
           details,
           androidScheduleMode: mode,
           uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          payload: payload,
         );
         return;
       } catch (e) {
@@ -121,7 +138,7 @@ class Notifier {
   /// something that affects them changed - so taps and scrolling are never slowed down.
   static void sync(AppState s) {
     if (!_ready) return;
-    final sig = StringBuffer('${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}${s.notifInvoices}${s.notifLate}|');
+    final sig = StringBuffer('${Reminders.i.sig}|${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}${s.notifInvoices}${s.notifLate}|');
     for (final p in s.allProjects) {
       if (p.trashed) continue;
       for (final t in p.tasks) {
@@ -197,8 +214,18 @@ class Notifier {
         final m = e.t.timeMin!;
         final d = e.t.due;
         await _at(_taskId(e.t.id), _z(d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_reminders',
-            ar ? 'تذكير المهام' : 'Task reminders');
+            ar ? 'تذكير المهام' : 'Task reminders', payload: e.t.id);
         n++;
+      }
+      // snoozed reminders ring again at the time chosen
+      var k = 0;
+      for (final e in all) {
+        final until = Reminders.i.snoozes[e.t.id];
+        if (until == null || e.t.done || k >= 40) continue;
+        final at = DateTime.fromMillisecondsSinceEpoch(until);
+        await _at(6000 + k, _z(at.year, at.month, at.day, at.hour, at.minute), e.t.name, e.p.name, 'task_reminders',
+            ar ? 'تذكير المهام' : 'Task reminders', payload: e.t.id);
+        k++;
       }
     }
 
@@ -301,6 +328,7 @@ class Notifier {
                   importance: Importance.high,
                   priority: Priority.high,
                   icon: 'ic_stat_sabaar',
+        largeIcon: const DrawableResourceAndroidBitmap('notif_large'),
                   color: const Color(0xFF1F2E4D),
                   styleInformation: BigTextStyleInformation(body)),
             ),

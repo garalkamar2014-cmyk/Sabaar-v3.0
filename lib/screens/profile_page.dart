@@ -8,9 +8,77 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
+import '../docs_service.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
+
+  Future<void> _pickDoc(BuildContext context, AppState s, bool cv) async {
+    try {
+      final r = await DocsService.pick(cv ? 'cv' : 'portfolio');
+      if (r == null) return;
+      final p = s.profile;
+      if (cv) {
+        if (p.cvPath.isNotEmpty && p.cvPath != r.path) DocsService.remove(p.cvPath);
+        p.cvPath = r.path;
+        p.cvName = r.name;
+      } else {
+        if (p.pfPath.isNotEmpty && p.pfPath != r.path) DocsService.remove(p.pfPath);
+        p.pfPath = r.path;
+        p.pfName = r.name;
+      }
+      s.touch();
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not add the file ($e)')));
+    }
+  }
+
+  Widget _docBlock(BuildContext context, AppState s, bool cv) {
+    final p = s.profile;
+    final path = cv ? p.cvPath : p.pfPath;
+    final name = cv ? p.cvName : p.pfName;
+    final has = DocsService.exists(path);
+    final title = cv ? 'CV / Resume' : 'Portfolio';
+    final subject = cv ? '${p.name} - CV' : '${p.name} - Portfolio';
+    final ar = kLang == 'ar';
+    final text = cv
+        ? (ar ? 'مرحباً،\n\nمرفق سيرتي الذاتية.\n\n${p.name}' : 'Hello,\n\nPlease find my CV attached.\n\n${p.name}')
+        : (ar ? 'مرحباً،\n\nمرفق ملف أعمالي.\n\n${p.name}' : 'Hello,\n\nPlease find my portfolio attached.\n\n${p.name}');
+    return Column(children: [
+      SettingRow(
+        title: title,
+        sub: has ? name : 'Upload a PDF or a document',
+        trailing: Icon(has ? Icons.swap_horiz_rounded : Icons.upload_file_rounded, size: 20, color: C.navy),
+        onTap: () => _pickDoc(context, s, cv),
+      ),
+      if (has)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+          child: Row(children: [
+            ActionTile(label: 'SEND', icon: Icons.send_rounded, bg: C.limeBright, onTap: () => DocsService.share([path], subject: subject, text: text)),
+            const SizedBox(width: 8),
+            ActionTile(label: 'SHARE', icon: Icons.ios_share_rounded, bg: C.tealSoft, onTap: () => DocsService.share([path])),
+            const SizedBox(width: 8),
+            ActionTile(
+              label: 'REMOVE',
+              icon: Icons.delete_outline_rounded,
+              bg: const Color(0xFFF6D6D2),
+              onTap: () {
+                DocsService.remove(path);
+                if (cv) {
+                  p.cvPath = '';
+                  p.cvName = '';
+                } else {
+                  p.pfPath = '';
+                  p.pfName = '';
+                }
+                s.touch();
+              },
+            ),
+          ]),
+        ),
+    ]);
+  }
 
   Future<void> _pickPhoto(BuildContext context, AppState s) async {
     try {
@@ -147,6 +215,13 @@ class ProfilePage extends StatelessWidget {
             p.payInfo = r.trim();
             s.touch();
           },
+        ),
+        sectionLabel('CV & PORTFOLIO'),
+        _docBlock(context, s, true),
+        _docBlock(context, s, false),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(32, 0, 32, 14),
+          child: Text('Send them to a client, or attach them to a price offer.', style: inter(9.5, color: C.muted)),
         ),
         SettingRow(
           title: 'Default notes',
