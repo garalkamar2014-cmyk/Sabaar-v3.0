@@ -5,6 +5,7 @@ import 'models.dart';
 import 'notifier.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
+import 'screen_watch.dart';
 import 'bot_head.dart';
 import 'mascot.dart';
 import 'reminders.dart';
@@ -39,6 +40,7 @@ class SabaarApp extends StatelessWidget {
     return MaterialApp(
         debugShowCheckedModeBanner: false,
         navigatorKey: navKey,
+        navigatorObservers: [ScreenWatcher()],
         title: 'Sabaar',
         builder: (context, child) {
           Widget w = Directionality(

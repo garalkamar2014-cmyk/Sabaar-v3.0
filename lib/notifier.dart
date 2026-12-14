@@ -46,6 +46,10 @@ class Notifier {
       try {
         await a?.requestExactAlarmsPermission();
       } catch (_) {}
+      try {
+        // Android 14+: lets reminders open full screen over the lock screen
+        await (a as dynamic)?.requestFullScreenIntentPermission();
+      } catch (_) {}
       return ok ?? true;
     } catch (_) {
       return false;
@@ -69,12 +73,19 @@ class Notifier {
 
   static Future<void> _at(int id, tz.TZDateTime when, String title, String body, String channel, String channelName, {String? payload}) async {
     if (when.isBefore(tz.TZDateTime.now(tz.UTC).add(const Duration(seconds: 5)))) return;
+    final alarm = channel == 'task_alarm';
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         channel,
         channelName,
-        importance: Importance.high,
-        priority: Priority.high,
+        importance: alarm ? Importance.max : Importance.high,
+        priority: alarm ? Priority.max : Priority.high,
+        fullScreenIntent: alarm,
+        category: alarm ? AndroidNotificationCategory.alarm : null,
+        visibility: NotificationVisibility.public,
+        audioAttributesUsage: alarm ? AudioAttributesUsage.alarm : AudioAttributesUsage.notification,
+        enableVibration: true,
+        autoCancel: true,
         icon: 'ic_stat_sabaar',
         largeIcon: const DrawableResourceAndroidBitmap('notif_large'),
         color: const Color(0xFF1F2E4D),
@@ -213,7 +224,7 @@ class Notifier {
         if (e.t.done || e.t.timeMin == null || n >= 300) continue;
         final m = e.t.timeMin!;
         final d = e.t.due;
-        await _at(_taskId(e.t.id), _z(d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_reminders',
+        await _at(_taskId(e.t.id), _z(d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_alarm',
             ar ? 'تذكير المهام' : 'Task reminders', payload: e.t.id);
         n++;
       }
@@ -223,7 +234,7 @@ class Notifier {
         final until = Reminders.i.snoozes[e.t.id];
         if (until == null || e.t.done || k >= 40) continue;
         final at = DateTime.fromMillisecondsSinceEpoch(until);
-        await _at(6000 + k, _z(at.year, at.month, at.day, at.hour, at.minute), e.t.name, e.p.name, 'task_reminders',
+        await _at(6000 + k, _z(at.year, at.month, at.day, at.hour, at.minute), e.t.name, e.p.name, 'task_alarm',
             ar ? 'تذكير المهام' : 'Task reminders', payload: e.t.id);
         k++;
       }

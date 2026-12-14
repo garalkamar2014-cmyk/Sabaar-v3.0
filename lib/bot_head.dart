@@ -31,6 +31,14 @@ class BotBrain extends ChangeNotifier {
     lastTouch = DateTime.now();
   }
 
+  String? screen; // last screen the person opened
+  int screenSeq = 0;
+  void screenEvent(String name) {
+    screen = name;
+    screenSeq++;
+    notifyListeners();
+  }
+
   void setEnabled(bool v) {
     if (enabled == v) return;
     enabled = v;
