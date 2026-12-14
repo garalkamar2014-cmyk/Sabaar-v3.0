@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../dialogs.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../native_alarm.dart';
 import '../widgets.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
@@ -105,6 +106,12 @@ class SettingsPage extends StatelessWidget {
             s.setLang(s.lang == 'ar' ? 'en' : 'ar');
             rebuildAll();
           },
+        ),
+        SettingRow(
+          title: 'Reminders over other apps',
+          sub: 'Allow "Appear on top" so reminders open the screen',
+          trailing: Icon(Icons.open_in_new_rounded, size: 18, color: C.ink),
+          onTap: () => NativeAlarm.openOverlaySettings(),
         ),
         SettingRow(
           title: 'Colors',

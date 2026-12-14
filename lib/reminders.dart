@@ -32,6 +32,7 @@ class Reminders extends ChangeNotifier {
   final Set<String> _shown = {};
   String? pendingPayload;
   bool _loaded = false;
+  bool _observing = false;
   Timer? _timer;
   AppState? _s;
 
@@ -53,6 +54,10 @@ class Reminders extends ChangeNotifier {
     }
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => check());
+    if (!_observing) {
+      _observing = true;
+      WidgetsBinding.instance.addObserver(_ResumeCheck(check));
+    }
     check();
     final pp = pendingPayload;
     if (pp != null) {
@@ -167,6 +172,18 @@ class Reminders extends ChangeNotifier {
 }
 
 /// The half-page card.
+class _ResumeCheck with WidgetsBindingObserver {
+  final VoidCallback cb;
+  _ResumeCheck(this.cb);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      cb();
+      Future.delayed(const Duration(seconds: 2), cb);
+    }
+  }
+}
+
 class ReminderOverlay extends StatefulWidget {
   const ReminderOverlay({super.key});
   @override

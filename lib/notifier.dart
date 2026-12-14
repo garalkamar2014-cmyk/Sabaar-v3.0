@@ -9,6 +9,7 @@ import 'models.dart';
 import 'theme.dart' show kLang, fmtTime, money;
 import 'l10n.dart' show arCount;
 import 'reminders.dart';
+import 'native_alarm.dart';
 
 /// Local (on-device) reminders: no server needed.
 /// Everything is re-scheduled whenever the data changes, so the texts stay current.
@@ -187,6 +188,7 @@ class Notifier {
 
   static Future<void> _run(AppState s) async {
     await _p.cancelAll();
+    await NativeAlarm.clear();
     final ar = kLang == 'ar';
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -227,6 +229,8 @@ class Notifier {
         await _at(_taskId(e.t.id), _z(d.year, d.month, d.day, m ~/ 60, m % 60), e.t.name, e.p.name, 'task_alarm',
             ar ? 'تذكير المهام' : 'Task reminders', payload: e.t.id);
         n++;
+        final dueAt = DateTime(d.year, d.month, d.day, m ~/ 60, m % 60);
+        if (dueAt.isAfter(DateTime.now())) await NativeAlarm.schedule(_taskId(e.t.id), dueAt, e.t.id);
       }
       // snoozed reminders ring again at the time chosen
       var k = 0;
@@ -236,6 +240,7 @@ class Notifier {
         final at = DateTime.fromMillisecondsSinceEpoch(until);
         await _at(6000 + k, _z(at.year, at.month, at.day, at.hour, at.minute), e.t.name, e.p.name, 'task_alarm',
             ar ? 'تذكير المهام' : 'Task reminders', payload: e.t.id);
+        if (at.isAfter(DateTime.now())) await NativeAlarm.schedule(6000 + k, at, e.t.id);
         k++;
       }
     }

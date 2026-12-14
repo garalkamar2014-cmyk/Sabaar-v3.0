@@ -520,6 +520,8 @@ const Map<String, String> _ar = {
   'Upload your CV in Profile first': 'ارفع سيرتك الذاتية في الملف الشخصي أولاً',
   'Upload your portfolio in Profile first': 'ارفع ملف أعمالك في الملف الشخصي أولاً',
   'Colors': 'الألوان',
+  'Reminders over other apps': 'التذكيرات فوق التطبيقات',
+  'Allow "Appear on top" so reminders open the screen': 'فعّل «الظهور في الأعلى» لتفتح التذكيرات الشاشة',
   'Color theme of the whole app': 'نمط ألوان التطبيق كله',
   'Colors apply to the whole app': 'تُطبَّق الألوان على التطبيق كله',
   // mascot
