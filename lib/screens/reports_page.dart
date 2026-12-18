@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import '../l10n.dart';
 import 'sub_page.dart';
+import 'report_extras.dart';
 
 /// Income by month, by client and by currency, built from the payments recorded on invoices.
 class ReportsPage extends StatefulWidget {
@@ -287,6 +288,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 Pill(money(owed[c] ?? 0), bg: C.tealSoft, fg: C.ink),
               ]),
             ),
+        ReportExtras(year: year),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(32, 6, 32, 0),
           child: Text('Income counts the payments you record on invoices, converted at the current rate.', style: inter(9.5, color: C.muted)),

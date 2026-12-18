@@ -1,5 +1,9 @@
 import 'dart:convert';
 import 'models.dart';
+import 'doc_engine.dart';
+import 'extras.dart';
+import 'messages.dart';
+import 'nudges.dart';
 import 'theme.dart' show kCurrencies, kCurrency, kLang, money, dPill;
 
 /// One thing the assistant wants to do in the app.
@@ -19,6 +23,8 @@ class AiCommand {
   String reply;
   List<AiAction> actions;
   String? openProjectId;
+  Map<String, String>? draft; // a message to show after applying: title, text, phone, email, subject
+  String? speak; // text to read out loud
   AiCommand(this.reply, this.actions);
 }
 
@@ -109,6 +115,20 @@ class AiActions {
     final t = '${q ?? ''}'.trim();
     if (t.isEmpty) return null;
     return _best<Client>(s.clients, t, (c) => c.name);
+  }
+
+  /// A proposal or contract: by project and kind, or the newest one.
+  static DocItem? doc(AppState s, Map<String, dynamic> a) {
+    final p = project(s, a['project']);
+    final k = '${a['kind'] ?? ''}';
+    var list = s.allDocs.where((d) => (p == null || d.projectId == p.id) && (k.isEmpty || d.kind == k)).toList();
+    if (list.isEmpty && '${a['doc'] ?? ''}'.isNotEmpty) {
+      final hit = _best<DocItem>(s.allDocs, '${a['doc']}', (d) => d.title, min: 30);
+      return hit;
+    }
+    if (list.isEmpty) return null;
+    list.sort((x, y) => y.at.compareTo(x.at));
+    return list.first;
   }
 
   // ------------------------------------------------------------ value helpers
@@ -393,6 +413,94 @@ class AiActions {
           }
           break;
         }
+      case 'add_expense':
+        {
+          final p = project(s, a['project']);
+          act
+            ..badge = _t('EXPENSE', 'مصروف')
+            ..title = '${a['name'] ?? ''}'.trim().isEmpty ? _t('Expense', 'مصروف') : '${a['name']}'.trim();
+          act.lines.add('${money(_num(a['amount']) ?? 0)} ${_cur(a['currency']) ?? kCurrency}${p == null ? '' : '  ·  ${p.name}'}');
+          if ((_num(a['amount']) ?? 0) <= 0) {
+            act.skip = true;
+            act.warn = _t('No amount was given', 'لم يُذكر المبلغ');
+          }
+          break;
+        }
+      case 'add_revision':
+      case 'set_revisions':
+        {
+          final p = project(s, a['project']);
+          act.badge = _t('REVISIONS', 'التعديلات');
+          if (p == null) {
+            act.skip = true;
+            act.title = '${a['project'] ?? ''}';
+            act.warn = missing(_t('project', 'المشروع'), a['project']);
+          } else {
+            act.title = p.name;
+            act.lines.add(act.type == 'add_revision' ? _t('+1 revision round', '+1 جولة تعديلات') : _t('Included revisions: ${_num(a['allowed'])?.toInt() ?? 0}', 'التعديلات المشمولة: ${_num(a['allowed'])?.toInt() ?? 0}'));
+          }
+          break;
+        }
+      case 'add_link':
+        {
+          final p = project(s, a['project']);
+          act.badge = _t('LINK', 'رابط');
+          act.title = '${a['name'] ?? a['url'] ?? ''}';
+          if (p == null || '${a['url'] ?? ''}'.trim().isEmpty) {
+            act.skip = true;
+            act.warn = p == null ? missing(_t('project', 'المشروع'), a['project']) : _t('No address was given', 'لم يُذكر العنوان');
+          } else {
+            act.lines.add('${p.name}  ·  ${a['url']}');
+          }
+          break;
+        }
+      case 'create_doc':
+        {
+          final p = project(s, a['project']);
+          final k = '${a['kind'] ?? 'proposal'}' == 'contract' ? 'contract' : 'proposal';
+          act.badge = k == 'contract' ? _t('NEW CONTRACT', 'عقد جديد') : _t('NEW PROPOSAL', 'عرض جديد');
+          if (p == null) {
+            act.skip = true;
+            act.title = '${a['project'] ?? ''}';
+            act.warn = missing(_t('project', 'المشروع'), a['project']);
+          } else {
+            act.title = p.name;
+            act.lines.add('${'${a['language'] ?? ''}' == 'ar' ? 'العربية' : ('${a['language'] ?? ''}' == 'en' ? 'English' : (kLang == 'ar' ? 'العربية' : 'English'))}');
+          }
+          break;
+        }
+      case 'update_doc':
+        {
+          final d = doc(s, a);
+          act.badge = _t('EDIT DOCUMENT', 'تعديل مستند');
+          if (d == null) {
+            act.skip = true;
+            act.title = '${a['project'] ?? a['doc'] ?? ''}';
+            act.warn = _t('Could not find that document', 'لم أجد هذا المستند');
+          } else {
+            act.title = d.title;
+            if (a['title'] != null) act.lines.add('${_t('Title', 'العنوان')}: ${a['title']}');
+            if (a['section'] != null || a['text'] != null) act.lines.add('${a['section'] ?? ''}: ${a['text'] ?? ''}');
+          }
+          break;
+        }
+      case 'draft_message':
+        {
+          act.badge = _t('DRAFT MESSAGE', 'صياغة رسالة');
+          final inv = '${a['invoice'] ?? ''}'.trim().isNotEmpty ? invoice(s, a['invoice'], p: project(s, a['project'])) : null;
+          final p = project(s, a['project']) ?? (inv == null ? null : s.project(inv.projectId));
+          act.title = '${a['kind'] ?? 'reminder'}${p == null ? '' : '  ·  ${p.name}'}';
+          if (p == null && inv == null) {
+            act.skip = true;
+            act.warn = _t('Say which project or invoice the message is about', 'قل عن أي مشروع أو فاتورة الرسالة');
+          }
+          break;
+        }
+      case 'briefing':
+        act
+          ..badge = _t('BRIEFING', 'ملخص اليوم')
+          ..title = _t('Read out today\'s briefing', 'قراءة ملخص اليوم');
+        break;
       case 'set_setting':
         act
           ..badge = _t('SETTING', 'إعداد')
@@ -669,6 +777,101 @@ class AiActions {
           s.deleteClient(c.id);
           return _t('Client "${c.name}" deleted', 'تم حذف العميل "${c.name}"');
         }
+      case 'add_expense':
+        {
+          final p = project(s, a['project']);
+          final n = '${a['name'] ?? ''}'.trim();
+          final amt = _num(a['amount']) ?? 0;
+          s.addExpense(projectId: p?.id ?? '', name: n.isEmpty ? _t('Expense', 'مصروف') : n, amount: amt, currency: _cur(a['currency']) ?? kCurrency, date: _date(a['date']) ?? DateTime.now(), category: '${a['category'] ?? ''}'.toUpperCase());
+          return _t('Expense added: ${money(amt)}', 'تم تسجيل مصروف: ${money(amt)}');
+        }
+      case 'add_revision':
+        {
+          final p = project(s, a['project'])!;
+          s.addRevision(p, 1);
+          final extra = p.revAllowed > 0 && p.revUsed > p.revAllowed;
+          return _t('Revision ${p.revUsed}${p.revAllowed > 0 ? '/${p.revAllowed}' : ''} on "${p.name}"${extra ? ' (over the included rounds)' : ''}', 'تعديل ${p.revUsed}${p.revAllowed > 0 ? '/${p.revAllowed}' : ''} على "${p.name}"${extra ? ' (زيادة عن المشمول)' : ''}');
+        }
+      case 'set_revisions':
+        {
+          final p = project(s, a['project'])!;
+          s.setRevisionsAllowed(p, (_num(a['allowed']) ?? 0).toInt());
+          return _t('"${p.name}" includes ${p.revAllowed} revisions', '"${p.name}" يشمل ${p.revAllowed} تعديلات');
+        }
+      case 'add_link':
+        {
+          final p = project(s, a['project'])!;
+          final u = '${a['url']}'.trim();
+          s.addLink(p, ProjLink('${a['name'] ?? ''}'.trim().isEmpty ? u : '${a['name']}'.trim(), u));
+          return _t('Link added to "${p.name}"', 'تمت إضافة رابط إلى "${p.name}"');
+        }
+      case 'create_doc':
+        {
+          final p = project(s, a['project'])!;
+          final lang = '${a['language'] ?? ''}' == 'ar' ? 'ar' : ('${a['language'] ?? ''}' == 'en' ? 'en' : kLang);
+          Invoice? q;
+          for (final i in s.invoicesOf(p.id)) {
+            if (i.quote) q = i;
+          }
+          final d = '${a['kind'] ?? ''}' == 'contract' ? DocTemplates.contract(s, p, lang: lang) : DocTemplates.proposal(s, p, quote: q, lang: lang);
+          s.addDoc(d);
+          return _t('${d.kind == 'contract' ? 'Contract' : 'Proposal'} created for "${p.name}"', 'تم إنشاء ${d.kind == 'contract' ? 'عقد' : 'عرض'} لمشروع "${p.name}"');
+        }
+      case 'update_doc':
+        {
+          final d = doc(s, a)!;
+          if (a['title'] != null && '${a['title']}'.trim().isNotEmpty) d.title = '${a['title']}'.trim();
+          final txt = a['text'] == null ? null : '${a['text']}'.trim();
+          if (txt != null) {
+            final key = '${a['section'] ?? ''}'.trim();
+            DocSection? sec = key.isEmpty ? null : _best<DocSection>(d.sections, key, (x) => x.title, min: 30);
+            final append = '${a['mode'] ?? ''}' == 'append';
+            if (sec == null) {
+              d.sections.add(DocSection(key.isEmpty ? _t('Note', 'ملاحظة') : key, txt));
+            } else {
+              sec.body = append ? '${sec.body}\n$txt' : txt;
+            }
+          }
+          d.at = DateTime.now();
+          s.touch();
+          return _t('Document "${d.title}" updated', 'تم تعديل المستند "${d.title}"');
+        }
+      case 'draft_message':
+        {
+          final lang = '${a['language'] ?? ''}' == 'ar' ? 'ar' : ('${a['language'] ?? ''}' == 'en' ? 'en' : kLang);
+          final kind = Msg.kinds.contains('${a['kind']}') ? '${a['kind']}' : 'reminder';
+          final tone = ['friendly', 'firm', 'final'].contains('${a['tone']}') ? '${a['tone']}' : 'friendly';
+          final inv = '${a['invoice'] ?? ''}'.trim().isNotEmpty ? invoice(s, a['invoice'], p: project(s, a['project'])) : null;
+          final p = project(s, a['project']) ?? (inv == null ? null : s.project(inv.projectId))!;
+          String text;
+          if (kind == 'reminder' && inv != null && !inv.quote) {
+            text = Msg.forInvoice(s, inv, tone: tone, lang: lang);
+          } else {
+            Invoice? q = inv;
+            if (q == null) {
+              for (final i in s.invoicesOf(p.id)) {
+                if (kind != 'followup' || i.quote) q = i;
+              }
+            }
+            text = Msg.build(
+              kind: kind,
+              lang: lang,
+              tone: tone,
+              client: p.client,
+              code: q?.code ?? '',
+              amount: q == null ? '' : '${money(q.total)} ${q.cur}',
+              due: dPill(_date(a['new_date']) ?? p.due),
+              project: p.name,
+              me: s.profile.name,
+              payInfo: s.profile.payInfo,
+            );
+          }
+          cmd.draft = {'title': kind.toUpperCase(), 'text': text, 'phone': p.phone, 'email': p.email, 'subject': p.name};
+          return _t('Message ready for ${p.client.isEmpty ? p.name : p.client}', 'الرسالة جاهزة لـ ${p.client.isEmpty ? p.name : p.client}');
+        }
+      case 'briefing':
+        cmd.speak = Briefing.text(s);
+        return _t('Reading your briefing', 'بقرأ لك ملخص اليوم');
       case 'set_setting':
         {
           final k = '${a['key'] ?? ''}'.toLowerCase();

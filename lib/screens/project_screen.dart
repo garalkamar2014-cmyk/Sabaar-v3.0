@@ -6,6 +6,7 @@ import '../nav.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../l10n.dart';
+import 'project_extras.dart';
 
 class ProjectScreen extends StatelessWidget {
   final String id;
@@ -252,6 +253,7 @@ class ProjectScreen extends StatelessWidget {
                     ),
                   ]),
                 ),
+                ProjectStatCards(p: p),
                 _divider(),
                 _section('TASKS'),
                 for (int ti = 0; ti < p.tasks.length; ti++)
@@ -354,6 +356,9 @@ class ProjectScreen extends StatelessWidget {
                     child: Text('+ ADD NOTES', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
                   ),
                 ),
+                _divider(),
+                _section('FILES & LINKS'),
+                ProjectFiles(p: p),
                 _divider(),
                 _section('INVOICE'),
                 for (final inv in invs)
@@ -458,6 +463,10 @@ class ProjectScreen extends StatelessWidget {
                     child: Text('+ NEW QUOTE', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
                   ),
                 ),
+                const SizedBox(height: 18),
+                _divider(),
+                _section('DOCUMENTS'),
+                ProjectDocsRow(p: p),
               ],
             ),
             Positioned.fill(

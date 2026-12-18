@@ -7,16 +7,16 @@ import 'package:share_plus/share_plus.dart';
 /// and attached to price offers.
 class DocsService {
   /// Lets the user pick a file and copies it into the app. Returns (path, display name) or null.
-  static Future<({String path, String name})?> pick(String kind) async {
+  static Future<({String path, String name})?> pick(String kind, {bool any = false}) async {
     final r = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'],
+      type: any ? FileType.any : FileType.custom,
+      allowedExtensions: any ? null : const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'],
     );
     if (r == null || r.files.isEmpty) return null;
     final f = r.files.first;
     final src = f.path;
     if (src == null) return null;
-    final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/profile_docs');
+    final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/${any ? 'project_files' : 'profile_docs'}');
     await dir.create(recursive: true);
     final clean = f.name.replaceAll(RegExp(r'[^\w\.\- ]'), '_');
     final dest = '${dir.path}/${kind}_$clean';

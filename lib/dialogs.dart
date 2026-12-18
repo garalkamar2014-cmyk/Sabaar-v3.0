@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute, CupertinoTheme, CupertinoThemeData, CupertinoTextThemeData, CupertinoDatePicker, CupertinoDatePickerMode;
+import 'messages.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart' hide Text;
 import 'package:provider/provider.dart';
@@ -1225,6 +1226,17 @@ class _InvoicePanelState extends State<_InvoicePanel> {
               onTap: () => _recordPayment(context, s, inv),
             ),
         ]),
+        if (!inv.quote && !inv.paid) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            ActionTile(
+              label: 'REMIND\nCLIENT',
+              icon: Icons.notifications_active_rounded,
+              bg: C.popupCell,
+              onTap: () => showRemindDialog(context, inv),
+            ),
+          ]),
+        ],
         if (inv.quote) ...[
           const SizedBox(height: 8),
           Row(children: [

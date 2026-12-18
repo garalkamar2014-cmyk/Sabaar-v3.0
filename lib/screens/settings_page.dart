@@ -8,6 +8,8 @@ import '../widgets.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
 import '../notifier.dart';
+import '../device_extras.dart';
+import '../nudges.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -192,10 +194,9 @@ class SettingsPage extends StatelessWidget {
           },
         ),
         SettingRow(
-          title: 'Voice engine',
-          sub: s.voiceEngine == 'device' ? 'Phone recognizer (free, no key)' : 'Whisper on Groq (best for dialects, needs the key)',
-          trailing: Pill(s.voiceEngine == 'device' ? 'PHONE' : 'WHISPER', bg: C.tealSoft, fg: C.ink),
-          onTap: () => s.setVoiceEngine(s.voiceEngine == 'device' ? 'whisper' : 'device'),
+          title: 'Send automatically after speaking',
+          sub: 'Stops listening when you pause and runs your request (Groq Whisper)',
+          trailing: MiniSwitch(value: s.voiceAuto, onChanged: s.setVoiceAuto),
         ),
         sectionLabel('NOTIFICATIONS'),
         SettingRow(
@@ -238,6 +239,67 @@ class SettingsPage extends StatelessWidget {
           title: 'Overdue invoices',
           sub: 'Every morning while an invoice is past its due date',
           trailing: MiniSwitch(value: s.notifInvoices, onChanged: (v) => s.setNotif(invoices: v)),
+        ),
+        sectionLabel('PHONE & SECURITY'),
+        SettingRow(
+          title: 'Sync with phone calendar',
+          sub: 'Task dates, deadlines and invoice due dates show in your calendar app',
+          trailing: MiniSwitch(
+            value: s.calSync,
+            onChanged: (v) async {
+              if (v) {
+                final ok = await DeviceSync.askCalendar();
+                if (!ok) {
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Allow the calendar permission for Sabaar first')));
+                  return;
+                }
+                s.setCalSync(true);
+                final n = await DeviceSync.syncCalendar(s);
+                if (context.mounted && n < 0) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No calendar found on this phone. Open your calendar app once.')));
+              } else {
+                s.setCalSync(false);
+                await DeviceSync.clearCalendar();
+              }
+            },
+          ),
+        ),
+        SettingRow(
+          title: 'App lock',
+          sub: 'Ask for your phone PIN, pattern or fingerprint when opening Sabaar',
+          trailing: MiniSwitch(
+            value: s.appLock,
+            onChanged: (v) async {
+              if (v) {
+                final r = await AppLock.authenticate();
+                if (r == 'none') {
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Set a screen lock on your phone first')));
+                  return;
+                }
+                if (r != 'ok') return;
+              }
+              s.setAppLock(v);
+            },
+          ),
+        ),
+        if (s.appLock)
+          SettingRow(
+            title: 'Lock again after',
+            sub: 'Time away from the app before it asks again',
+            trailing: Pill(s.lockAfterSec == 0 ? 'ALWAYS' : (s.lockAfterSec < 60 ? '${s.lockAfterSec} SEC' : '${s.lockAfterSec ~/ 60} MIN'), bg: C.tealSoft, fg: C.ink),
+            onTap: () {
+              const opts = [0, 30, 60, 300];
+              s.setLockAfter(opts[(opts.indexOf(s.lockAfterSec) + 1) % opts.length]);
+            },
+          ),
+        SettingRow(
+          title: 'Hear today\'s briefing',
+          sub: 'Tasks, late invoices and hints, read out loud',
+          trailing: Pill('PLAY', bg: C.limeBright, fg: C.ink),
+          onTap: () => Briefing.speak(s),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(32, 4, 32, 0),
+          child: Text('Home screen widget: long-press your home screen, tap Widgets and pick Sabaar.', style: inter(9.5, color: C.muted)),
         ),
         sectionLabel('DATA'),
         SettingRow(

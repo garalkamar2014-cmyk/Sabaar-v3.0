@@ -8,6 +8,8 @@ import 'theme.dart';
 import 'rates.dart';
 import 'notifier.dart';
 import 'l10n.dart' show rebuildAll;
+import 'extras.dart';
+import 'device_extras.dart';
 
 enum PStatus { active, hold, done }
 
@@ -39,6 +41,7 @@ class Task {
   bool spawned; // the next repeat was already created
   int spentMs; // time already counted (hourly projects)
   DateTime? timerStart; // set while the timer is running
+  List<List<int>> log = []; // finished work sessions [startMs, endMs]
   bool get running => timerStart != null;
   int get elapsedMs => spentMs + (timerStart == null ? 0 : DateTime.now().difference(timerStart!).inMilliseconds);
   String get cur => currency.isEmpty ? kCurrency : currency;
@@ -66,6 +69,7 @@ class Task {
         'name': name,
         'spent': spentMs,
         'tstart': timerStart?.millisecondsSinceEpoch,
+        'log': log,
         'cur': currency,
         'extra': extra,
         'tm': timeMin,
@@ -80,7 +84,12 @@ class Task {
         'invoiced': invoiced,
       };
 
-  factory Task.fromJson(Map<String, dynamic> j) => Task(
+  static Task _withLog(Task t, Map<String, dynamic> j) {
+    t.log = ((j['log'] ?? []) as List).map((e) => (e as List).map((x) => (x as num).toInt()).toList()).toList();
+    return t;
+  }
+
+  factory Task.fromJson(Map<String, dynamic> j) => _withLog(Task(
         id: j['id'] as String,
         name: j['name'] as String,
         done: j['done'] as bool,
@@ -97,7 +106,7 @@ class Task {
         spawned: (j['sp'] ?? false) as bool,
         spentMs: ((j['spent'] ?? 0) as num).toInt(),
         timerStart: j['tstart'] == null ? null : _dt(j['tstart']),
-      );
+      ), j);
 }
 
 class Line {
@@ -280,6 +289,9 @@ class Project {
   bool hrOn; // hourly billing: tasks are timed and priced by the hour
   double hrRate;
   String hrCur; // '' = the space currency
+  int revAllowed = 0; // revision rounds agreed with the client (0 = not tracked)
+  int revUsed = 0;
+  List<ProjLink> links = [];
   String get hrCurrency => hrCur.isEmpty ? kCurrency : hrCur;
   String get retCurrency => retCur.isEmpty ? kCurrency : retCur;
   Project({
@@ -344,9 +356,19 @@ class Project {
         'hrOn': hrOn,
         'hrRate': hrRate,
         'hrCur': hrCur,
+        'ra': revAllowed,
+        'ru': revUsed,
+        'lk': links.map((e) => e.toJson()).toList(),
       };
 
-  factory Project.fromJson(Map<String, dynamic> j) => Project(
+  static Project _withExtras(Project p, Map<String, dynamic> j) {
+    p.revAllowed = ((j['ra'] ?? 0) as num).toInt();
+    p.revUsed = ((j['ru'] ?? 0) as num).toInt();
+    p.links = ((j['lk'] ?? []) as List).map((e) => ProjLink.fromJson(e as Map<String, dynamic>)).toList();
+    return p;
+  }
+
+  factory Project.fromJson(Map<String, dynamic> j) => _withExtras(Project(
         id: j['id'] as String,
         spaceId: j['spaceId'] as String,
         name: j['name'] as String,
@@ -369,7 +391,7 @@ class Project {
         hrOn: (j['hrOn'] ?? false) as bool,
         hrRate: ((j['hrRate'] ?? 0) as num).toDouble(),
         hrCur: (j['hrCur'] ?? '') as String,
-      );
+      ), j);
 }
 
 class Profile {
@@ -470,6 +492,8 @@ class AppState extends ChangeNotifier {
   Profile profile = Profile('Abdullah Abdeen', 'Cairo, Egypt', '+20 10 1455 9799');
   final List<Project> allProjects = [];
   final List<Invoice> allInvoices = [];
+  final List<Expense> allExpenses = [];
+  final List<DocItem> allDocs = [];
   final List<Space> spaces = [];
   final List<BackupInfo> backups = [];
   String currentSpace = '';
@@ -491,6 +515,10 @@ class AppState extends ChangeNotifier {
   bool notifInvoices = true;
   bool notifLate = true;
   bool notifAsked = false;
+  bool calSync = false; // write timed tasks into the phone calendar
+  bool appLock = false; // ask for the phone's fingerprint / PIN
+  int lockAfterSec = 30;
+  bool voiceAuto = true; // send what was said as soon as the speaking stops
   // appearance (global): 'light', 'dark' or 'auto' (dark between darkFromMin and darkToMin)
   String themeMode = 'light';
   int wallpaper = 0;
@@ -629,6 +657,7 @@ class AppState extends ChangeNotifier {
       await p.setString(_bKey, jsonEncode(backups.map((b) => b.toJson()).toList()));
     } catch (_) {}
     Notifier.sync(this);
+    DeviceSync.push(this);
   }
 
   Map<String, dynamic> _toJson() => {
@@ -638,7 +667,13 @@ class AppState extends ChangeNotifier {
         'projects': allProjects.map((p) => p.toJson()).toList(),
         'invoices': allInvoices.map((i) => i.toJson()).toList(),
         'clients': Client.all.map((c) => c.toJson()).toList(),
+        'expenses': allExpenses.map((e) => e.toJson()).toList(),
+        'docs': allDocs.map((e) => e.toJson()).toList(),
         'settings': {
+          'cs': calSync,
+          'alk': appLock,
+          'lka': lockAfterSec,
+          'va': voiceAuto,
           'hap': haptics,
           'auto': autoBackup,
           'lang': lang,
@@ -690,7 +725,17 @@ class AppState extends ChangeNotifier {
     Client.all
       ..clear()
       ..addAll(((j['clients'] ?? []) as List).map((e) => Client.fromJson(e as Map<String, dynamic>)));
+    allExpenses
+      ..clear()
+      ..addAll(((j['expenses'] ?? []) as List).map((e) => Expense.fromJson(e as Map<String, dynamic>)));
+    allDocs
+      ..clear()
+      ..addAll(((j['docs'] ?? []) as List).map((e) => DocItem.fromJson(e as Map<String, dynamic>)));
     final st = (j['settings'] ?? {}) as Map<String, dynamic>;
+    calSync = (st['cs'] ?? false) as bool;
+    appLock = (st['alk'] ?? false) as bool;
+    lockAfterSec = ((st['lka'] ?? 30) as num).toInt();
+    voiceAuto = (st['va'] ?? true) as bool;
     haptics = (st['hap'] ?? true) as bool;
     autoBackup = (st['auto'] ?? true) as bool;
     lang = (st['lang'] ?? lang) as String;
@@ -968,7 +1013,9 @@ class AppState extends ChangeNotifier {
   void finishTimer(Project p, Task t) {
     final st = t.timerStart;
     if (st == null) return;
-    t.spentMs += DateTime.now().difference(st).inMilliseconds;
+    final nowT = DateTime.now();
+    t.spentMs += nowT.difference(st).inMilliseconds;
+    t.log.add([st.millisecondsSinceEpoch, nowT.millisecondsSinceEpoch]);
     t.timerStart = null;
     applyHourly(p, t);
     notifyListeners();
@@ -1393,6 +1440,8 @@ class AppState extends ChangeNotifier {
   void wipeAll() {
     allProjects.clear();
     allInvoices.clear();
+    allExpenses.clear();
+    allDocs.clear();
     Client.all.clear();
     backups.clear();
     spaces.clear();
@@ -1404,6 +1453,81 @@ class AppState extends ChangeNotifier {
     _ensureSpace();
     notifyListeners();
   }
+
+  // ---------- v4: settings ----------
+  void setCalSync(bool v) {
+    calSync = v;
+    notifyListeners();
+  }
+
+  void setAppLock(bool v) {
+    appLock = v;
+    notifyListeners();
+  }
+
+  void setLockAfter(int sec) {
+    lockAfterSec = sec;
+    notifyListeners();
+  }
+
+  void setVoiceAuto(bool v) {
+    voiceAuto = v;
+    notifyListeners();
+  }
+
+  // ---------- v4: expenses ----------
+  List<Expense> expensesOf(String projectId) => allExpenses.where((e) => e.projectId == projectId).toList()..sort((a, b) => b.date.compareTo(a.date));
+
+  Expense addExpense({String projectId = '', required String name, required double amount, String currency = '', DateTime? date, String category = ''}) {
+    final e = Expense(id: _id(), projectId: projectId, name: name, amount: amount, currency: currency == kCurrency ? '' : currency, date: date ?? DateTime.now(), category: category);
+    allExpenses.insert(0, e);
+    notifyListeners();
+    return e;
+  }
+
+  void deleteExpense(Expense e) {
+    allExpenses.remove(e);
+    notifyListeners();
+  }
+
+  // ---------- v4: revisions ----------
+  void addRevision(Project p, [int by = 1]) {
+    p.revUsed = (p.revUsed + by).clamp(0, 999);
+    notifyListeners();
+  }
+
+  void setRevisionsAllowed(Project p, int n) {
+    p.revAllowed = n.clamp(0, 99);
+    notifyListeners();
+  }
+
+  // ---------- v4: files and links ----------
+  void addLink(Project p, ProjLink l) {
+    p.links.add(l);
+    notifyListeners();
+  }
+
+  void removeLink(Project p, ProjLink l) {
+    p.links.remove(l);
+    notifyListeners();
+  }
+
+  // ---------- v4: proposals and contracts ----------
+  List<DocItem> docsOf(String projectId, {String? kind}) =>
+      allDocs.where((d) => d.projectId == projectId && (kind == null || d.kind == kind)).toList()..sort((a, b) => b.at.compareTo(a.at));
+
+  DocItem addDoc(DocItem d) {
+    allDocs.insert(0, d);
+    notifyListeners();
+    return d;
+  }
+
+  void deleteDoc(DocItem d) {
+    allDocs.remove(d);
+    notifyListeners();
+  }
+
+  String newId() => _id();
 
   // ---------- backups ----------
   BackupInfo createBackup({bool auto = false, bool notify = true}) {
@@ -1431,6 +1555,27 @@ class AppState extends ChangeNotifier {
   void deleteBackup(BackupInfo b) {
     backups.remove(b);
     notifyListeners();
+  }
+
+  /// Everything as one JSON text (the Groq key stays on the phone and is not included).
+  String exportData() => jsonEncode({'app': 'sabaar', 'v': 4, 'at': DateTime.now().millisecondsSinceEpoch, 'data': _toJson()});
+
+  /// Replaces the current data with a backup file's text. Returns false when it is not a Sabaar backup.
+  bool importData(String text) {
+    try {
+      final j = jsonDecode(text) as Map<String, dynamic>;
+      final d = (j['app'] == 'sabaar' ? j['data'] : j) as Map<String, dynamic>;
+      if (d['projects'] == null || d['profile'] == null) return false;
+      createBackup(notify: false);
+      _fromJson(d);
+      _migrateClients();
+      _ensureSpace();
+      filterDay = null;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void restoreBackup(BackupInfo b) {

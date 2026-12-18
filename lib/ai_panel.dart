@@ -11,6 +11,8 @@ import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'ai_actions.dart';
+import 'messages.dart';
+import 'nudges.dart';
 import 'ai_service.dart';
 import 'dialogs.dart';
 import 'l10n.dart';
@@ -107,7 +109,10 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
   }
 
   // ---------------------------------------------------------------- voice
-  bool _whisper(AppState s) => !kIsWeb && s.groqKey.trim().isNotEmpty && s.voiceEngine != 'device';
+  bool _whisper(AppState s) => !kIsWeb;
+  DateTime _recStart = DateTime.now();
+  DateTime _lastVoice = DateTime.now();
+  bool _heard = false;
 
   Future<String?> _locale(AppState s) async {
     final want = s.voiceLocale == 'auto' ? (kLang == 'ar' ? 'ar-EG' : 'en-US') : s.voiceLocale;
@@ -148,6 +153,10 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         if (path == null) throw AiException('No audio was recorded.');
         final r = await AiService.transcribe(path, s);
         if (mounted) setState(() => _setText(r));
+        if (mounted && s.voiceAuto && txt.text.trim().isNotEmpty) {
+          setState(() => transcribing = false);
+          return _send(s);
+        }
       } on AiException catch (e) {
         if (mounted) setState(() => err = e.message);
       } catch (_) {
@@ -166,8 +175,22 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 16000, numChannels: 1),
         path: '${Directory.systemTemp.path}/sabaar_voice.m4a',
       );
+      _recStart = DateTime.now();
+      _lastVoice = _recStart;
+      _heard = false;
       _amp = rec.onAmplitudeChanged(const Duration(milliseconds: 90)).listen((a) {
         level = ((a.current + 45) / 45).clamp(0.0, 1.0);
+        final now = DateTime.now();
+        if (level > 0.3) {
+          _heard = true;
+          _lastVoice = now;
+        }
+        if (!recording) return;
+        final quiet = now.difference(_lastVoice).inMilliseconds;
+        final total = now.difference(_recStart).inSeconds;
+        if (s.voiceAuto && ((_heard && quiet > 2200) || (!_heard && total > 12) || total > 90)) {
+          _toggleWhisper(s);
+        }
       });
       HapticFeedback.lightImpact();
       setState(() {
@@ -181,6 +204,10 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
 
   Future<void> _toggle(AppState s) async {
     focus.unfocus();
+    if (s.groqKey.trim().isEmpty) {
+      setState(() => err = 'Add your Groq key in Settings first.');
+      return;
+    }
     if (_whisper(s)) return _toggleWhisper(s);
     if (listening) {
       await stt.stop();
@@ -322,7 +349,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
                   if (active) _bars(),
                   if (active) const SizedBox(width: 12),
                   Flexible(
-                    child: Text(transcribing ? 'Writing it down ...' : 'Listening ... tap to stop',
+                    child: Text(transcribing ? 'Writing it down ...' : (s.voiceAuto ? 'Listening ... I stop when you pause' : 'Listening ... tap to stop'),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(14, color: Colors.white.withOpacity(0.85))),
                   ),
                 ])
@@ -480,6 +507,14 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
                 onTap: () {
                   final res = AiActions.apply(p, s);
                   setState(() => applied = res);
+                  final dr = p.draft;
+                  if (dr != null) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
+                      showMessageSheet(context, title: dr['title'] ?? 'MESSAGE', text: dr['text'] ?? '', phone: dr['phone'] ?? '', email: dr['email'] ?? '', subject: dr['subject'] ?? '');
+                    });
+                  }
+                  if (p.speak != null) Briefing.speak(s, custom: p.speak);
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -501,7 +536,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         child: _orb(kb ? 170 : 290),
       ),
       const SizedBox(height: 2),
-      Text('PERSONAL ASSISTANT', style: inter(10, w: FontWeight.w800, color: C.limeBright.withOpacity(0.9))),
+      Text('SABAAR JR. · PERSONAL ASSISTANT', style: inter(10, w: FontWeight.w800, color: C.limeBright.withOpacity(0.9))),
       const SizedBox(height: 6),
       Text(first.isEmpty ? 'Hello' : 'Hello $first', style: inter(15, w: FontWeight.w400, color: Colors.white.withOpacity(0.6))),
       const SizedBox(height: 10),

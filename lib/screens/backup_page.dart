@@ -1,4 +1,8 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import '../dialogs.dart';
 import '../models.dart';
@@ -43,7 +47,63 @@ class BackupPage extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(children: [
+            Expanded(
+              child: Pressable(
+                onTap: () async {
+                  try {
+                    final dir = await getTemporaryDirectory();
+                    final n = DateTime.now();
+                    final f = File('${dir.path}/sabaar-backup-${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}.json');
+                    await f.writeAsString(s.exportData());
+                    await Share.shareXFiles([XFile(f.path)], subject: 'Sabaar backup');
+                  } catch (e) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share the file ($e)')));
+                  }
+                },
+                child: Container(
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: C.limeBright, borderRadius: BorderRadius.circular(20)),
+                  child: Text('SHARE BACKUP FILE', style: inter(10.5, w: FontWeight.w800, color: C.ink)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Pressable(
+                onTap: () async {
+                  try {
+                    final r = await FilePicker.platform.pickFiles(type: FileType.any);
+                    final path = r?.files.single.path;
+                    if (path == null) return;
+                    if (!context.mounted) return;
+                    final ok = await confirmPopup(context, 'Restore from this file?', 'RESTORE', warn: 'Your current data will be replaced. A backup of it is kept on this phone first.');
+                    if (!ok) return;
+                    final good = s.importData(await File(path).readAsString());
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(good ? 'Backup restored' : 'This is not a Sabaar backup file')));
+                  } catch (e) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not read the file ($e)')));
+                  }
+                },
+                child: Container(
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: C.teal, borderRadius: BorderRadius.circular(20)),
+                  child: Text('RESTORE FROM FILE', style: inter(10.5, w: FontWeight.w800, color: C.ink)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(32, 6, 32, 0),
+          child: Text('Send the file to yourself on Drive or WhatsApp. It is not encrypted, keep it private.', style: inter(9.5, color: C.muted)),
+        ),
+        const SizedBox(height: 10),
         SettingRow(
           title: 'Weekly automatic backup',
           sub: 'Keeps your last 5 automatic backups',

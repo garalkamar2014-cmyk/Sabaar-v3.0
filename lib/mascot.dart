@@ -1,3 +1,4 @@
+import 'nudges.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
@@ -110,7 +111,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
   static const Map<String, List<(String, String)>> _jokes = {
     'tab0': [
       ('Ah, the Today screen. Facts only, no excuses.', 'شاشة النهارده. حقائق بس، من غير أعذار.'),
-      ('Let us see what future-you left for today-you.', 'نشوف بقى اللي سابهولك نفسك بتاع إمبارح.'),
+      ('Let us see what future-you left for today-you.', 'نشوق بقا اللي انت سايبه من امبارح.'),
       ('Today: where good intentions meet deadlines.', 'النهارده: حيث تقابل النوايا الحسنة الديدلاين.'),
       ('Coffee first, tasks second. Maybe.', 'القهوة الأول، الشغل بعدين. يمكن.'),
     ],
@@ -390,8 +391,17 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
       ('If you ignore the deadline, it gets angrier.', 'لو تجاهلت الديدلاين بيزعل أكتر.'),
       ('Plot twist: the invoice will not send itself.', 'مفاجأة: الفاتورة مش هتتبعت لوحدها.'),
       ('Cactus tip: stay sharp, drink little, bloom late.', 'نصيحة صبار: خليك حاد، واشرب قليل، وازدهر متأخر.'),
+      ('My name is Sabaar Jr. Nice to meet you!', 'اسمي صبّار الصغير. تشرفت بيك!'),
       ('I was told there would be snacks.', 'قالولي هيكون في سناكس.'),
     ];
+    final nd = Nudges.compute(s);
+    if (nd.isNotEmpty && tipIx % 3 == 1) {
+      final n = nd[rnd.nextInt(nd.length)];
+      tipIx++;
+      ctrl.play(BotAction.none);
+      _say(n.text, seconds: 6);
+      return;
+    }
     if (tipIx % 3 == 2) {
       final f = funny[rnd.nextInt(funny.length)];
       tipIx++;

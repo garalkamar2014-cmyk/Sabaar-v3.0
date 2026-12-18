@@ -37,12 +37,30 @@ class AiService {
     if (key.isEmpty) throw AiException('Add your Groq key in Settings first.');
     if (!await File(path).exists()) throw AiException('No audio was recorded.');
     final lang = s.voiceLocale.startsWith('ar') ? 'ar' : (s.voiceLocale == 'en-US' ? 'en' : null);
+    for (int attempt = 0;; attempt++) {
+      try {
+        return await _transcribeOnce(path, s, key, lang);
+      } on AiException {
+        rethrow;
+      } catch (_) {
+        if (attempt >= 1) throw AiException('Could not reach the voice service. Check your internet and try again.');
+        await Future.delayed(const Duration(milliseconds: 700));
+      }
+    }
+  }
+
+  static Future<String> _transcribeOnce(String path, AppState s, String key, String? lang) async {
+    // names of the user's own projects and clients help Whisper spell them correctly
+    final names = <String>{
+      for (final p in s.projects.take(25)) p.name,
+      for (final c in s.clients.take(25)) c.name,
+    }.where((e) => e.trim().isNotEmpty && e.length < 40).take(30).join('، ');
     final req = http.MultipartRequest('POST', Uri.parse('https://api.groq.com/openai/v1/audio/transcriptions'))
       ..headers['Authorization'] = 'Bearer $key'
       ..fields['model'] = 'whisper-large-v3'
       ..fields['temperature'] = '0'
       ..fields['response_format'] = 'json'
-      ..fields['prompt'] = lang == 'en' ? 'New project, task, logo design, invoice, prices and dates.' : 'مشروع جديد، مهمة، تصميم شعار، هوية بصرية، فاتورة، جنيه، ريال، دولار، بكرة، الأسبوع الجاي.';
+      ..fields['prompt'] = (lang == 'en' ? 'New project, task, logo design, invoice, proposal, contract, revision, expense, prices and dates.' : 'مشروع جديد، مهمة، تصميم شعار، هوية بصرية، فاتورة، عرض سعر، عقد، تعديلات، مصروفات، جنيه، ريال، دولار، بكرة، الأسبوع الجاي.') + (names.isEmpty ? '' : ' $names.');
     if (lang != null) req.fields['language'] = lang;
     req.files.add(await http.MultipartFile.fromPath('file', path));
     try {
@@ -149,6 +167,12 @@ Rules:
       final pr = s.project(i.projectId);
       ctx.writeln('${i.quote ? 'QUOTE' : 'INVOICE'} ${i.code} project "${pr?.name ?? ''}" total ${i.total} ${i.cur} ${i.quote ? '' : (i.paid ? 'PAID' : 'balance ${i.balance} due ${d(i.due)}${i.overdueOn(s.today) ? ' OVERDUE' : ''}')} lines: ${i.lines.take(8).map((l) => '"${l.name}" ${l.qty}x${l.rate}').join('; ')}');
     }
+    for (final p in s.projects.take(40)) {
+      for (final d in s.docsOf(p.id)) {
+        ctx.writeln('DOCUMENT ${d.kind} "${d.title}" project "${p.name}" lang ${d.lang} sections: ${d.sections.map((x) => x.title).join(' | ')}');
+      }
+      if (p.revAllowed > 0 || p.revUsed > 0) ctx.writeln('REVISIONS "${p.name}" ${p.revUsed}/${p.revAllowed}');
+    }
     for (final c in s.clients.take(40)) {
       ctx.writeln('CLIENT "${c.name}"${c.email.isEmpty ? '' : ' ${c.email}'}${c.phone.isEmpty ? '' : ' ${c.phone}'}');
     }
@@ -174,6 +198,13 @@ Action types (fields not mentioned are optional; leave out what the user did not
 - {"type":"delete_invoice","invoice"}  - {"type":"convert_quote","invoice"}
 - {"type":"start_timer","project","task"}  - {"type":"finish_timer","project","task"}
 - {"type":"create_client","name","email","phone","city"}  - {"type":"update_client","client","name","email","phone","city"}  - {"type":"delete_client","client"}
+- {"type":"add_expense","project","name","amount","currency","category":"STOCK & ASSETS|FONTS & SOFTWARE|PRINTING|FREELANCER|TRAVEL|OTHER","date"}  (money the user spent on work; project optional)
+- {"type":"add_revision","project"} (the client asked for another revision round)  - {"type":"set_revisions","project","allowed":number}
+- {"type":"add_link","project","name","url"}
+- {"type":"create_doc","project","kind":"proposal|contract","language":"ar|en"}  (a proposal uses the project's quote for its price table)
+- {"type":"update_doc","project","kind":"proposal|contract","section":"section title, e.g. Payment, Terms, Deadline, Scope, Introduction","text":"the new wording written in the document's language","mode":"replace|append","title"}  (edit the newest document of that project; write "text" as final document wording, not as a command)
+- {"type":"draft_message","kind":"reminder|followup|extension|thanks|delivery","project","invoice","tone":"friendly|firm|final","language":"ar|en","new_date":"YYYY-MM-DD"}  (a ready message to send to the client)
+- {"type":"briefing"}  (the user asks to hear today's briefing / what is on today, out loud)
 - {"type":"set_setting","key":"appearance|language|currency|payment_terms","value":"light|dark|auto | ar|en | EGP... | days"}
 TASK = {"name","due":"YYYY-MM-DD" or null,"price":number or null,"currency":code or null,"priority":"high|medium|low","time":"HH:MM" or null}
 Rules:
@@ -193,6 +224,13 @@ Rules:
     } on FormatException catch (e) {
       throw AiException(e.message.isEmpty ? 'I could not understand that. Try saying it again.' : e.message);
     }
+  }
+
+  /// A plain question to the Groq model (used for the weekly plan).
+  static Future<String> ask(String system, String user, AppState s) async {
+    final key = s.groqKey.trim();
+    if (key.isEmpty) throw AiException('Add your Groq key in Settings first.');
+    return _chat(system, user, key);
   }
 
   static Future<String> _chat(String system, String user, String key) async {
