@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../cards.dart';
 import '../menu.dart';
 import 'search_page.dart';
+import 'neo_home.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -23,7 +24,7 @@ class DashboardPage extends StatelessWidget {
   Widget _title(String t, {int? count}) => Padding(
         padding: const EdgeInsetsDirectional.only(start: 32, bottom: 10, top: 6),
         child: Row(children: [
-          Text(t, style: inter(16, w: FontWeight.w800)),
+          Text(t, style: kNeo ? inter(22, w: FontWeight.w300, ls: -0.5) : inter(16, w: FontWeight.w800)),
           if (count != null) ...[
             const SizedBox(width: 8),
             Container(
@@ -31,8 +32,8 @@ class DashboardPage extends StatelessWidget {
               height: 18,
               padding: const EdgeInsets.symmetric(horizontal: 5),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(7)),
-              child: Text('$count', style: inter(11, w: FontWeight.w700, color: C.limeText)),
+              decoration: BoxDecoration(color: kNeo ? C.limeBright : C.navy, borderRadius: BorderRadius.circular(9)),
+              child: Text('$count', style: inter(11, w: FontWeight.w700, color: kNeo ? C.navy : C.limeText)),
             ),
           ],
         ]),
@@ -124,7 +125,7 @@ class DashboardPage extends StatelessWidget {
       ),
     );
 
-    final children = <Widget>[
+    final children = kNeo ? neoHomeTop(context, s) : <Widget>[
       PageHeader(
         title: 'TODAY',
         leading: Container(

@@ -36,7 +36,9 @@ class SabaarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.select<AppState, String>((s) => s.lang);
-    final dark = context.select<AppState, bool>((s) => s.isDarkNow);
+    final neo = context.select<AppState, bool>((s) => s.look == 'neo');
+    kNeo = neo;
+    final dark = context.select<AppState, bool>((s) => s.isDarkNow) && !neo;
     kDark = dark;
     return MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -59,7 +61,7 @@ class SabaarApp extends StatelessWidget {
             ),
           );
           if (dark) w = ColorFiltered(colorFilter: kDarkFilter, child: w);
-          final icons = dark ? Brightness.light : Brightness.dark;
+          final icons = (dark || neo) ? Brightness.light : Brightness.dark;
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: SystemUiOverlayStyle(
               statusBarColor: Colors.transparent,

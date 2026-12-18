@@ -81,6 +81,13 @@ class SettingsPage extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(32, 0, 32, 10),
           child: Text('Currency, payment terms and alerts belong to this space only. Switch spaces to set them for another one.', style: inter(9.5, color: C.muted)),
         ),
+        sectionLabel('APPEARANCE'),
+        SettingRow(
+          title: 'Look',
+          sub: 'Try the NEO look: dark cards, lime and blue, big numbers',
+          trailing: Pill(s.look == 'neo' ? 'NEO' : 'CLASSIC', bg: s.look == 'neo' ? C.limeBright : C.tealSoft, fg: C.ink),
+          onTap: () => s.setLook(s.look == 'neo' ? 'classic' : 'neo'),
+        ),
         sectionLabel('THIS SPACE'),
         SettingRow(
           title: 'Currency',

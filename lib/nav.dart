@@ -125,15 +125,16 @@ class _NavLayerState extends State<NavLayer> {
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(_ih / 2),
-          gradient: on
+          color: kNeo && on ? C.limeBright : null,
+          gradient: on && !kNeo
               ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [Colors.white.withOpacity(0.92), Colors.white.withOpacity(0.62)],
                 )
               : null,
-          border: on ? Border.all(color: Colors.white.withOpacity(0.95), width: 1.2) : null,
-          boxShadow: on ? [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 10, offset: const Offset(0, 3))] : null,
+          border: on && !kNeo ? Border.all(color: Colors.white.withOpacity(0.95), width: 1.2) : null,
+          boxShadow: on && !kNeo ? [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 10, offset: const Offset(0, 3))] : null,
         ),
         child: Stack(children: [
           AnimatedPositioned(
@@ -141,7 +142,7 @@ class _NavLayerState extends State<NavLayer> {
             curve: Curves.easeOutCubic,
             left: on ? 14 : (_ih - 22) / 2,
             top: (_ih - 22) / 2,
-            child: Icon(e.$1, size: 22, color: on ? C.navy : C.navy.withOpacity(0.62)),
+            child: Icon(e.$1, size: 22, color: kNeo ? (on ? C.navy : Colors.white.withOpacity(0.7)) : (on ? C.navy : C.navy.withOpacity(0.62))),
           ),
           Positioned(
             left: 44,
@@ -167,7 +168,8 @@ class _NavLayerState extends State<NavLayer> {
         height: _h,
         child: LiquidGlass(
           radius: _h / 2,
-          opacity: 0.16,
+          tint: kNeo ? const Color(0xFF26262A) : Colors.white,
+          opacity: kNeo ? 0.92 : 0.16,
           blur: 14,
           padding: const EdgeInsets.all(_pad),
           child: Row(
@@ -192,7 +194,7 @@ class _NavLayerState extends State<NavLayer> {
           height: _h,
           radius: _h / 2,
           tint: C.limeBright,
-          opacity: 0.5,
+          opacity: kNeo ? 1.0 : 0.5,
           blur: 14,
           child: Center(
             child: AnimatedRotation(

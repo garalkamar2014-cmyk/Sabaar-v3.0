@@ -518,6 +518,7 @@ class AppState extends ChangeNotifier {
   bool calSync = false; // write timed tasks into the phone calendar
   bool appLock = false; // ask for the phone's fingerprint / PIN
   int lockAfterSec = 30;
+  String look = 'classic'; // 'classic' or 'neo'
   bool voiceAuto = true; // send what was said as soon as the speaking stops
   // appearance (global): 'light', 'dark' or 'auto' (dark between darkFromMin and darkToMin)
   String themeMode = 'light';
@@ -671,6 +672,7 @@ class AppState extends ChangeNotifier {
         'docs': allDocs.map((e) => e.toJson()).toList(),
         'settings': {
           'cs': calSync,
+          'lk': look,
           'alk': appLock,
           'lka': lockAfterSec,
           'va': voiceAuto,
@@ -733,6 +735,8 @@ class AppState extends ChangeNotifier {
       ..addAll(((j['docs'] ?? []) as List).map((e) => DocItem.fromJson(e as Map<String, dynamic>)));
     final st = (j['settings'] ?? {}) as Map<String, dynamic>;
     calSync = (st['cs'] ?? false) as bool;
+    look = (st['lk'] ?? 'classic') as String;
+    kNeo = look == 'neo';
     appLock = (st['alk'] ?? false) as bool;
     lockAfterSec = ((st['lka'] ?? 30) as num).toInt();
     voiceAuto = (st['va'] ?? true) as bool;
@@ -1455,6 +1459,13 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- v4: settings ----------
+  void setLook(String v) {
+    look = v;
+    kNeo = v == 'neo';
+    notifyListeners();
+    rebuildAll();
+  }
+
   void setCalSync(bool v) {
     calSync = v;
     notifyListeners();

@@ -76,9 +76,34 @@ final List<Palette> kPalettes = [
   Palette.derive('GRAPHITE', const Color(0xFF222831), const Color(0xFF7AA2B8), const Color(0xFFBFC7CF)),
 ];
 
+/// The 'NEO' look: near-black surfaces, one electric lime, one electric blue.
+const Palette kNeoPalette = Palette(
+  name: 'NEO',
+  navy: Color(0xFF0D0D0F),
+  teal: Color(0xFF3D63FF),
+  tealSoft: Color(0xFF6F8BFF),
+  tealDeep: Color(0xFF2B47D1),
+  lime: Color(0xFFB9E21B),
+  limeSoft: Color(0xFF394416),
+  limeBright: Color(0xFFD8FF2A),
+  limeText: Color(0xFFD8FF2A),
+  cream: Color(0xFF2E2E33),
+  hdr1: Color(0xFF1A1A1D),
+  hdr2: Color(0xFF17171A),
+  hdr3: Color(0xFF131316),
+  blobA: Color(0xFF3D63FF),
+  blobB: Color(0xFFD8FF2A),
+  tabSel: Color(0xFF2C2C31),
+  tabUnsel: Color(0xFF232327),
+);
+
+/// true while the NEO look is on (dark surfaces, no wallpaper, no dark-mode filter)
+bool kNeo = false;
+
 class C {
-  static Palette p = kPalettes[0];
-  static void apply(Palette x) => p = x;
+  static Palette _p = kPalettes[0];
+  static Palette get p => kNeo ? kNeoPalette : _p;
+  static void apply(Palette x) => _p = x;
 
   // themed colours (change per space)
   static Color get navy => p.navy;
@@ -99,13 +124,13 @@ class C {
   static Color get tabUnsel => p.tabUnsel;
 
   // fixed colours
-  static const ink = Color(0xFF2F3630);
-  static const bg = Color(0xFFEDEDED);
-  static const muted = Color(0xFF7C8590);
-  static const navInactive = Color(0xFF9AA3B0);
-  static const popup = Color(0xFFFFFFFF);
-  static const popupCell = Color(0xFFF0F1F2);
-  static const popupInk = Color(0xFF2F3630);
+  static Color get ink => kNeo ? const Color(0xFFF2F2F0) : const Color(0xFF2F3630);
+  static Color get bg => kNeo ? const Color(0xFF0E0E10) : const Color(0xFFEDEDED);
+  static Color get muted => kNeo ? const Color(0xFF8D8D95) : const Color(0xFF7C8590);
+  static Color get navInactive => kNeo ? const Color(0xFF6E6E76) : const Color(0xFF9AA3B0);
+  static Color get popup => kNeo ? const Color(0xFF1E1E21) : const Color(0xFFFFFFFF);
+  static Color get popupCell => kNeo ? const Color(0xFF2C2C30) : const Color(0xFFF0F1F2);
+  static Color get popupInk => kNeo ? const Color(0xFFF2F2F0) : const Color(0xFF2F3630);
   static const red = Color(0xFFE5534B);
   static const amber = Color(0xFFF2C14E);
   static const dark = Color(0xFF2B2B2B);
@@ -204,15 +229,22 @@ void thud() {
 }
 
 /// Invoice cards: tinted with the space theme so they stand apart from the grey project cards.
-BoxDecoration invoiceDeco([double radius = 25]) => BoxDecoration(
-      color: Color.alphaBlend(C.lime.withOpacity(0.30), const Color(0xFFFFFFFF)),
-      borderRadius: BorderRadius.circular(radius),
-    );
+BoxDecoration invoiceDeco([double radius = 25]) => kNeo
+    ? BoxDecoration(color: const Color(0xFF2A3213), borderRadius: BorderRadius.circular(radius + 7))
+    : BoxDecoration(
+        color: Color.alphaBlend(C.lime.withOpacity(0.30), const Color(0xFFFFFFFF)),
+        borderRadius: BorderRadius.circular(radius),
+      );
 
-BoxDecoration cardDeco([double radius = 25]) => BoxDecoration(
-      color: const Color(0xD6D6D9DB),
-      borderRadius: BorderRadius.circular(radius),
-    );
+BoxDecoration cardDeco([double radius = 25]) => kNeo
+    ? BoxDecoration(color: const Color(0xFF222225), borderRadius: BorderRadius.circular(radius + 7))
+    : BoxDecoration(
+        color: const Color(0xD6D6D9DB),
+        borderRadius: BorderRadius.circular(radius),
+      );
+
+/// Text colour that reads on [bg]: dark on light fills, white on dark fills.
+Color onFill(Color bg, [Color? dflt]) => bg.computeLuminance() > 0.42 ? const Color(0xFF15161A) : Colors.white;
 
 /// 'h:mm AM/PM' (or ص/م in Arabic) from minutes since midnight.
 String fmtTime(int minutes) {

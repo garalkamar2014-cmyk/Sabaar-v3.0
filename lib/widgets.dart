@@ -105,7 +105,15 @@ class AppBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        const Positioned.fill(child: ColoredBox(color: C.bg)),
+        Positioned.fill(child: ColoredBox(color: C.bg)),
+        if (kNeo)
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(center: const Alignment(1.1, -0.9), radius: 0.9, colors: [const Color(0xFF3D63FF).withOpacity(0.16), const Color(0x003D63FF)]),
+              ),
+            ),
+          ),
         Positioned(
           left: -3,
           right: -3,
@@ -114,6 +122,7 @@ class AppBackground extends StatelessWidget {
           child: ValueListenableBuilder<int>(
             valueListenable: kWallpaper,
             builder: (_, n, __) {
+              if (kNeo) return const SizedBox.shrink();
               if (n > 0 && !kDark) {
                 return Image.asset(wallpaperAsset(n), fit: BoxFit.cover, alignment: Alignment.bottomCenter, gaplessPlayback: true, cacheWidth: 1080);
               }
@@ -148,7 +157,7 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 3.5),
         decoration: BoxDecoration(color: bg ?? C.navy, borderRadius: BorderRadius.circular(30)),
-        child: Text(text, style: inter(size, w: FontWeight.w700, color: fg, ls: 0.2)),
+        child: Text(text, style: inter(size, w: FontWeight.w700, color: kNeo ? onFill(bg ?? C.navy) : fg, ls: 0.2)),
       );
 }
 
@@ -235,9 +244,9 @@ class SquareBtn extends StatelessWidget {
           height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: bg ?? C.cream,
-            borderRadius: BorderRadius.circular(13),
-            boxShadow: [BoxShadow(color: C.sh(0x26), blurRadius: 5, offset: const Offset(0, 2))],
+            color: kNeo ? ((bg == null || bg == C.cream) ? C.limeBright : bg) : (bg ?? C.cream),
+            borderRadius: BorderRadius.circular(kNeo ? 18 : 13),
+            boxShadow: kNeo ? null : [BoxShadow(color: C.sh(0x26), blurRadius: 5, offset: const Offset(0, 2))],
           ),
           child: child,
         ),
@@ -274,13 +283,13 @@ class AvatarBtn extends StatelessWidget {
         alignment: Alignment.center,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: C.navy,
-          borderRadius: BorderRadius.circular(13),
-          boxShadow: [BoxShadow(color: C.sh(0x26), blurRadius: 5, offset: const Offset(0, 2))],
+          color: kNeo ? C.limeBright : C.navy,
+          borderRadius: BorderRadius.circular(kNeo ? 18 : 13),
+          boxShadow: kNeo ? null : [BoxShadow(color: C.sh(0x26), blurRadius: 5, offset: const Offset(0, 2))],
         ),
         child: photo != null
             ? undark(Image.memory(photo!, width: 36, height: 36, fit: BoxFit.cover, gaplessPlayback: true))
-            : Text(ini, style: inter(12, w: FontWeight.w800, color: C.cream)),
+            : Text(ini, style: inter(12, w: FontWeight.w800, color: kNeo ? C.navy : C.cream)),
       ),
     );
   }
@@ -290,16 +299,16 @@ class ActionTile extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final Color bg;
-  final Color fg;
+  final Color? bg;
+  final Color? fg;
   final Color? iconColor;
   const ActionTile({
     super.key,
     required this.label,
     required this.icon,
     required this.onTap,
-    this.bg = const Color(0xD6D6D9DB),
-    this.fg = C.ink,
+    this.bg,
+    this.fg,
     this.iconColor,
   });
 
@@ -310,14 +319,14 @@ class ActionTile extends StatelessWidget {
           child: Container(
             height: 46,
             padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 0),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(17)),
+            decoration: BoxDecoration(color: bg ?? (kNeo ? const Color(0xFF2C2C30) : const Color(0xD6D6D9DB)), borderRadius: BorderRadius.circular(kNeo ? 23 : 17)),
             child: Row(
               children: [
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
-                    child: Text(label, textAlign: TextAlign.end, style: inter(9, w: FontWeight.w700, color: fg, h: 1.2)),
+                    child: Text(label, textAlign: TextAlign.end, style: inter(9, w: FontWeight.w700, color: fg ?? C.ink, h: 1.2)),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -540,17 +549,17 @@ class ProgressBar extends StatelessWidget {
         builder: (context, v, _) => LayoutBuilder(builder: (c, cs) {
           final fw = math.max(27.0, cs.maxWidth * v);
           return Container(
-            height: 27,
-            decoration: BoxDecoration(color: const Color(0xFFFBFCF3), borderRadius: BorderRadius.circular(14)),
+            height: kNeo ? 30 : 27,
+            decoration: BoxDecoration(color: kNeo ? const Color(0xFF34343A) : const Color(0xFFFBFCF3), borderRadius: BorderRadius.circular(15)),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Container(
                 width: fw,
-                height: 27,
+                height: kNeo ? 30 : 27,
                 alignment: v < 0.15 ? Alignment.center : AlignmentDirectional.centerEnd,
                 padding: EdgeInsetsDirectional.only(end: v < 0.15 ? 0 : 12),
-                decoration: BoxDecoration(color: C.teal, borderRadius: BorderRadius.circular(14)),
-                child: Text('${(v * 100).round()}%', style: inter(9, w: FontWeight.w800, color: C.ink)),
+                decoration: BoxDecoration(color: kNeo ? C.limeBright : C.teal, borderRadius: BorderRadius.circular(15)),
+                child: Text('${(v * 100).round()}%', style: inter(9, w: FontWeight.w800, color: kNeo ? C.navy : C.ink)),
               ),
             ),
           );
@@ -583,7 +592,7 @@ class PageHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (sub != null)
-                  Text(sub!, style: inter(10, w: FontWeight.w500, color: C.navy))
+                  Text(sub!, style: inter(10, w: FontWeight.w500, color: kNeo ? C.muted : C.navy))
                 else
                   Text.rich(TextSpan(
                     style: inter(11.5, w: FontWeight.w300),
@@ -593,7 +602,7 @@ class PageHeader extends StatelessWidget {
                       TextSpan(text: ', ${now.year}'),
                     ],
                   )),
-                Text(title, style: inter(30, w: FontWeight.w800, ls: -0.6, h: 1.12)),
+                Text(title, style: kNeo ? inter(34, w: FontWeight.w300, ls: -1.0, h: 1.05) : inter(30, w: FontWeight.w800, ls: -0.6, h: 1.12)),
               ],
             ),
           ),
