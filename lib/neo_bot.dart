@@ -1,0 +1,296 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'bot_head.dart';
+
+double _ease(double a, double b, double t) => a + (b - a) * t;
+
+/// Neo assistant: just a floating head. A graphite rounded body, a dark screen and two glowing pill eyes.
+/// It only hovers in place; expressions are small and slow. [presence] 1 = shown, 0 = gone (a faint glowing dot).
+class NeoBotHead extends StatefulWidget {
+  final double size;
+  final BotMood mood;
+  final Offset look;
+  final BotController? controller;
+  final double Function()? talkOf;
+  final String? Function()? timerOf;
+  final Animation<double> presence;
+  final bool appearing;
+  const NeoBotHead({super.key, required this.size, required this.presence, this.appearing = true, this.mood = BotMood.idle, this.look = Offset.zero, this.controller, this.talkOf, this.timerOf});
+  @override
+  State<NeoBotHead> createState() => _NeoBotHeadState();
+}
+
+class _NeoBotHeadState extends State<NeoBotHead> with SingleTickerProviderStateMixin {
+  late final Ticker ticker;
+  final ValueNotifier<double> clock = ValueNotifier(0);
+  final rnd = math.Random();
+  double nextBlink = 3, blinkAt = -9, lastS = 0;
+  double open = 1, happy = 0, worry = 0, wide = 1, tall = 1, glow = 1, love = 0, dizzy = 0;
+  Offset cur = Offset.zero;
+  BotAction action = BotAction.none;
+  double actionAt = -99;
+
+  @override
+  void initState() {
+    super.initState();
+    ticker = createTicker((el) {
+      final s = el.inMicroseconds / 1e6;
+      final dt = (s - lastS).clamp(0.0, 0.1).toDouble();
+      lastS = s;
+      final a = widget.controller?.take();
+      if (a != null && a != BotAction.none) {
+        action = a;
+        actionAt = s;
+      }
+      if (s > nextBlink) {
+        blinkAt = s;
+        nextBlink = s + 3.5 + rnd.nextDouble() * 4.5;
+      }
+      // every expression value eases toward its goal, so nothing ever snaps
+      final m = widget.mood;
+      double g(double v, double goal, double rate) => v + (goal - v) * (1 - math.exp(-dt * rate));
+      open = g(open, m == BotMood.sleepy ? 0.32 : (m == BotMood.focused ? 0.62 : (m == BotMood.surprised ? 1.18 : (m == BotMood.listening ? 1.08 : 1))), 5);
+      happy = g(happy, (m == BotMood.happy ? 1 : (m == BotMood.love ? 0.8 : 0)), 5);
+      love = g(love, m == BotMood.love ? 1 : 0, 4);
+      worry = g(worry, m == BotMood.worried ? 1 : 0, 5);
+      dizzy = g(dizzy, m == BotMood.dizzy ? 1 : 0, 6);
+      wide = g(wide, m == BotMood.surprised ? 1.06 : 1, 6);
+      final goalLook = Offset(widget.look.dx * 0.6, widget.look.dy * 0.5);
+      cur = cur + (goalLook - cur) * (1 - math.exp(-dt * 7));
+      clock.value = s;
+    })..start();
+  }
+
+  @override
+  void dispose() {
+    ticker.dispose();
+    clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _NeoPainter(this, Listenable.merge([clock, widget.presence])),
+        ),
+      ),
+    );
+  }
+}
+
+class _NeoPainter extends CustomPainter {
+  final _NeoBotHeadState st;
+  _NeoPainter(this.st, Listenable repaint) : super(repaint: repaint);
+
+  static const _lime = Color(0xFFD8FF2A);
+  static const _coral = Color(0xFFFF8A7A);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = st.widget;
+    final s = size.width;
+    final t = st.clock.value;
+    final p = w.presence.value.clamp(-0.2, 1.3).toDouble();
+    final pc = p.clamp(0.0, 1.0).toDouble();
+    final c = Offset(s / 2, s / 2);
+
+    // the glowing dot it shrinks into (and wakes up from)
+    final dotA = (1 - pc * 1.6).clamp(0.0, 1.0).toDouble();
+    if (dotA > 0.01) {
+      final pulse = 0.75 + 0.25 * math.sin(t * 2.2);
+      canvas.drawCircle(c, s * 0.085, Paint()..color = _lime.withOpacity(0.28 * dotA * pulse)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.06));
+      canvas.drawCircle(c, s * 0.022, Paint()..color = _lime.withOpacity(0.95 * dotA));
+    }
+    if (pc < 0.04) return;
+
+    // size and fade: leaving = quick squash into the dot, coming back = soft pop with a little overshoot
+    final sc = w.appearing ? _ease(0.06, 1, Curves.easeOutBack.transform(pc)) : _ease(0.06, 1, Curves.easeInOutCubic.transform(pc));
+    final alpha = (pc / 0.35).clamp(0.0, 1.0).toDouble();
+    final eyeOpen = ((pc - 0.6) / 0.35).clamp(0.0, 1.0).toDouble(); // eyes open last / close first
+
+    // the hover: slow bob and a hair of tilt, nothing else
+    final bob = math.sin(t * 1.5) * s * 0.022 + math.sin(t * 0.8 + 1) * s * 0.008;
+    var dx = 0.0, dy = bob;
+    var tilt = math.sin(t * 0.6) * 0.018;
+    var happyBoost = 0.0, winkL = 0.0, openMul = 1.0;
+    var lookX = st.cur.dx, lookY = st.cur.dy;
+    if (st.action != BotAction.none) {
+      final dur = switch (st.action) {
+        BotAction.wink => 0.8,
+        BotAction.nod => 0.9,
+        BotAction.shake => 0.8,
+        BotAction.yawn => 1.8,
+        BotAction.think => 1.4,
+        _ => 1.3,
+      };
+      final ap = (t - st.actionAt) / dur;
+      if (ap >= 0 && ap < 1) {
+        final b = math.sin(ap * math.pi);
+        switch (st.action) {
+          case BotAction.wink:
+            winkL = b;
+            happyBoost = 0.2 * b;
+          case BotAction.nod:
+            dy += s * 0.035 * math.sin(ap * math.pi * 2);
+          case BotAction.shake:
+            dx += s * 0.022 * math.sin(ap * math.pi * 5) * (1 - ap);
+          case BotAction.yawn:
+            openMul = 1 - 0.65 * b;
+          case BotAction.think:
+            lookX += 0.55 * b;
+            lookY -= 0.5 * b;
+          case BotAction.none:
+            break;
+          default: // giggle, dance, celebrate, spin, wave: a soft happy squint and a tiny lift
+            happyBoost = b;
+            dy -= s * 0.018 * b;
+            tilt += 0.05 * math.sin(ap * math.pi * 2);
+        }
+      }
+    }
+    final talk = (w.talkOf?.call() ?? 0).clamp(0.0, 1.0).toDouble();
+
+    canvas.save();
+    canvas.translate(c.dx + dx, c.dy);
+    canvas.scale(sc);
+    canvas.translate(-c.dx, -c.dy);
+    if (alpha < 1) canvas.saveLayer(Rect.fromLTWH(-s, -s, s * 3, s * 3), Paint()..color = Colors.white.withOpacity(alpha));
+
+    // soft contact shadow that breathes with the hover
+    final k = 1 - (bob / (s * 0.06));
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(c.dx, s * 0.9), width: s * 0.5 * (0.9 + 0.1 * k), height: s * 0.055),
+      Paint()..color = Colors.black.withOpacity(0.32 * (0.7 + 0.3 * k))..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.03),
+    );
+
+    canvas.save();
+    canvas.translate(c.dx, c.dy + dy - s * 0.02);
+    canvas.rotate(tilt);
+
+    final bw = s * 0.72, bh = s * 0.56;
+    final body = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: bw, height: bh), Radius.circular(s * 0.2));
+    // ears
+    for (final sd in [-1.0, 1.0]) {
+      final ear = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(sd * (bw / 2 + s * 0.012), 0), width: s * 0.06, height: s * 0.2), Radius.circular(s * 0.03));
+      canvas.drawRRect(ear, Paint()..color = const Color(0xFF2A2C31));
+      canvas.drawRRect(ear, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.white.withOpacity(0.12));
+    }
+    // soft eye-coloured glow behind the head
+    final eyeCol = Color.lerp(_lime, _coral, st.love)!;
+    canvas.drawRRect(body.inflate(s * 0.012), Paint()..color = eyeCol.withOpacity(0.10 + 0.05 * talk)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.07));
+    // body: graphite plastic with a light rim
+    canvas.drawRRect(
+      body,
+      Paint()..shader = ui.Gradient.linear(Offset(-bw / 2, -bh / 2), Offset(bw / 2, bh / 2), const [Color(0xFF45484F), Color(0xFF26282D), Color(0xFF17181C)], const [0, 0.55, 1]),
+    );
+    canvas.drawRRect(
+      body.deflate(0.8),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..shader = ui.Gradient.linear(Offset(0, -bh / 2), Offset(0, bh / 2), [Colors.white.withOpacity(0.38), Colors.white.withOpacity(0.02)]),
+    );
+    // screen
+    final scr = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: bw - s * 0.11, height: bh - s * 0.11), Radius.circular(s * 0.15));
+    canvas.drawRRect(scr, Paint()..shader = ui.Gradient.linear(Offset(0, -bh / 2), Offset(0, bh / 2), const [Color(0xFF0B0C0F), Color(0xFF050506)]));
+    canvas.save();
+    canvas.clipRRect(scr);
+    // faint glass reflection
+    final gl = Path()
+      ..moveTo(-bw / 2, -bh * 0.5)
+      ..lineTo(-bw * 0.02, -bh * 0.5)
+      ..lineTo(-bw * 0.3, bh * 0.1)
+      ..lineTo(-bw / 2, bh * 0.1)
+      ..close();
+    canvas.drawPath(gl, Paint()..color = Colors.white.withOpacity(0.035));
+    // eyes
+    final timer = w.timerOf?.call();
+    final eyeY = timer != null ? -s * 0.035 : 0.0 + lookY * s * 0.02;
+    final blinkP = ((t - st.blinkAt) / 0.16);
+    final blink = (blinkP >= 0 && blinkP < 1) ? 1 - math.sin(blinkP * math.pi) : 1.0;
+    final hp = (st.happy + happyBoost).clamp(0.0, 1.0).toDouble();
+    final base = s * 0.2;
+    for (final sd in [-1, 1]) {
+      var h = base * st.open * openMul * blink * eyeOpen * (1 + 0.12 * talk);
+      if (sd == -1) h *= (1 - 0.88 * winkL);
+      if (st.dizzy > 0.01) h *= 1 + 0.35 * st.dizzy * math.sin(t * 9 + sd * 1.6);
+      final ew = s * 0.105 * st.wide;
+      final ex = sd * s * 0.125 + lookX * s * 0.04;
+      final ey = eyeY + (st.dizzy > 0.01 ? 0.0 : 0.0);
+      final ang = sd * -0.28 * st.worry;
+      canvas.save();
+      canvas.translate(ex, ey);
+      canvas.rotate(ang);
+      final glow = Paint()..color = eyeCol.withOpacity(0.55 + 0.15 * talk)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.04);
+      if (hp < 0.98 && h > 0.5) {
+        final r = Rect.fromCenter(center: Offset.zero, width: ew, height: math.max(h, ew * 0.5));
+        final rr = RRect.fromRectAndRadius(r, Radius.circular(ew / 2));
+        canvas.saveLayer(null, Paint()..color = Colors.white.withOpacity(1 - hp));
+        canvas.drawRRect(rr.inflate(1.5), glow);
+        canvas.drawRRect(rr, Paint()..color = eyeCol);
+        canvas.drawRRect(rr.deflate(ew * 0.18), Paint()..color = Colors.white.withOpacity(0.30));
+        canvas.restore();
+      }
+      if (hp > 0.02) {
+        // happy: the eye turns into a soft arch
+        final aw = ew * 0.95;
+        final path = Path()
+          ..moveTo(-aw / 2, base * 0.2)
+          ..quadraticBezierTo(0, -base * 0.42, aw / 2, base * 0.2);
+        canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = ew * 0.42..strokeCap = StrokeCap.round..color = eyeCol.withOpacity(0.55 * hp)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.035));
+        canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = ew * 0.36..strokeCap = StrokeCap.round..color = eyeCol.withOpacity(hp * eyeOpen));
+      }
+      canvas.restore();
+    }
+    if (timer != null) {
+      final tp = TextPainter(
+        text: TextSpan(text: timer, style: TextStyle(fontSize: s * 0.095, fontWeight: FontWeight.w600, color: eyeCol.withOpacity(0.85), letterSpacing: 0.6, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(-tp.width / 2, s * 0.09));
+    }
+    canvas.restore();
+    canvas.restore();
+    if (alpha < 1) canvas.restore();
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _NeoPainter old) => true;
+}
+
+/// A faint glowing dot for the classic head while it is away.
+class PresenceDot extends StatelessWidget {
+  final Animation<double> presence;
+  final Color color;
+  const PresenceDot({super.key, required this.presence, required this.color});
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: presence,
+      builder: (_, __) {
+        final a = (1 - presence.value * 1.6).clamp(0.0, 1.0).toDouble();
+        if (a < 0.01) return const SizedBox.shrink();
+        return IgnorePointer(
+          child: Center(
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.95 * a),
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: color.withOpacity(0.55 * a), blurRadius: 16, spreadRadius: 3)],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

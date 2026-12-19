@@ -15,6 +15,11 @@ enum BotAction { none, dance, celebrate, spin, yawn, giggle, wave, wink, nod, sh
 class BotController {
   BotAction? _pending;
   void play(BotAction a) => _pending = a;
+  BotAction? take() {
+    final a = _pending;
+    _pending = null;
+    return a;
+  }
 }
 
 /// Shared state of the assistant character across the whole app.
@@ -113,7 +118,8 @@ class BotHead extends StatefulWidget {
   final BotController? controller;
   final double Function()? talkOf; // mouth movement 0..1
   final String? Function()? timerOf; // running timer text, shown on the screen
-  const BotHead({super.key, this.timerOf, required this.size, this.mood = BotMood.idle, this.look = Offset.zero, this.dragging = false, this.walking = false, this.halo = false, this.controller, this.talkOf});
+  final bool calm; // no random hops, only slow small eye drifts
+  const BotHead({super.key, this.calm = false, this.timerOf, required this.size, this.mood = BotMood.idle, this.look = Offset.zero, this.dragging = false, this.walking = false, this.halo = false, this.controller, this.talkOf});
   @override
   State<BotHead> createState() => _BotHeadState();
 }
@@ -154,8 +160,9 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
         }
       }
       if (s > nextLook) {
-        wander = Offset((rnd.nextDouble() - 0.5) * 1.6, (rnd.nextDouble() - 0.5) * 0.9);
-        nextLook = s + 0.6 + rnd.nextDouble() * 2.8;
+        final a = widget.calm ? 0.6 : 1.6;
+        wander = Offset((rnd.nextDouble() - 0.5) * a, (rnd.nextDouble() - 0.5) * a * 0.55);
+        nextLook = s + (widget.calm ? 3.0 + rnd.nextDouble() * 4 : 0.6 + rnd.nextDouble() * 2.8);
       }
       // the eyes and head follow smoothly, with a little overshoot-free ease
       final dt = (s - lastS).clamp(0.0, 0.1).toDouble();
@@ -163,7 +170,7 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
       final goal = widget.look == Offset.zero ? wander : widget.look;
       final k = 1 - math.exp(-dt * (widget.look == Offset.zero ? 6.0 : 11.0));
       cur = cur + (goal - cur) * k;
-      if (s > nextHop) {
+      if (!widget.calm && s > nextHop) {
         hopAt = s;
         nextHop = s + 8 + rnd.nextDouble() * 8;
       }

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ai_panel.dart';
 import 'bot_head.dart';
+import 'neo_bot.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -15,14 +16,15 @@ import 'theme.dart';
 /// The assistant character that lives on top of every screen.
 /// Tap: opens the Personal Assistant. Drag / throw it anywhere. Long-press: it dances.
 /// Its eyes follow your finger, it reacts to tasks, payments and timers, and when you leave it alone
-/// it strolls around, yawns and falls asleep.
+/// it stays where it is and hovers. When it has not been used for a while it shrinks into a glowing dot,
+/// and it comes back with a pop when it has something to say (or when you tap the dot).
 class FloatingMascot extends StatefulWidget {
   const FloatingMascot({super.key});
   @override
   State<FloatingMascot> createState() => _FloatingMascotState();
 }
 
-class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStateMixin, WidgetsBindingObserver {
   static const double _size = 92;
   static const _key = 'sabaar_mascot';
   final brain = BotBrain.i;
@@ -46,6 +48,10 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
   final List<double> shakes = [];
   DateTime nextStroll = DateTime.now().add(const Duration(seconds: 30));
   bool yawned = false;
+  // presence: 1 = here, 0 = gone (it shrinks into a faint glowing dot when it has not been used for a while)
+  late final AnimationController pres = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 800));
+  bool appearing = true, hidden = false;
+  DateTime lastUse = DateTime.now();
   AppState? _s;
   bool _hasLate = false;
   DateTime nextAuto = DateTime.now().add(const Duration(seconds: 14));
@@ -76,6 +82,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     }
     brain.removeListener(_onBrain);
     phys.dispose();
+    pres.dispose();
     tick?.cancel();
     tempTimer?.cancel();
     bubbleTimer?.cancel();
@@ -94,6 +101,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
   }
 
   void _onBrain() {
+    if (brain.aiOpen) lastUse = DateTime.now();
     if (brain.screenSeq != seenScreenSeq) {
       seenScreenSeq = brain.screenSeq;
       final n = brain.screen;
@@ -175,7 +183,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
   };
 
   void _comment(String name) {
-    if (!mounted || !brain.enabled || brain.aiOpen || dragging) return;
+    if (!mounted || !brain.enabled || brain.aiOpen || dragging || hidden || !appearing) return;
     final now = DateTime.now();
     if (now.difference(lastComment).inSeconds < 4) return;
     final list = _jokes[name] ?? _jokes['page']!;
@@ -240,32 +248,28 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
       look = nl;
       changed = true;
     }
-    if (idleFor.inSeconds < 2) yawned = false;
-    // yawn, then fall asleep when left alone
-    if (idleFor.inSeconds >= 75 && !yawned && temp == null) {
-      yawned = true;
-      ctrl.play(BotAction.yawn);
-    }
-    final asleep = idleFor.inSeconds >= 90;
     final now = DateTime.now();
-    if (!asleep && !dragging && !walking && temp == null && bubble == null) {
-      // things it does on its own
-      if (now.isAfter(nextAuto)) {
-        const acts = [BotAction.giggle, BotAction.wave, BotAction.dance, BotAction.spin, BotAction.wink, BotAction.giggle, BotAction.nod, BotAction.shake, BotAction.think, BotAction.celebrate, BotAction.wink];
-        ctrl.play(acts[rnd.nextInt(acts.length)]);
-        nextAuto = now.add(Duration(seconds: 12 + rnd.nextInt(14)));
+    if (hidden) {
+      // it only comes back for something worth saying
+      if (now.isAfter(nextTip)) {
+        nextTip = now.add(Duration(seconds: 100 + rnd.nextInt(80)));
+        _tip();
+      } else if (_hasLate && now.isAfter(nextWorry)) {
+        nextWorry = now.add(Duration(seconds: 180 + rnd.nextInt(100)));
+        _readLate();
+      }
+    } else if (!dragging && temp == null && bubble == null) {
+      if (now.difference(lastUse).inSeconds >= 50) {
+        _hide();
       } else if (now.isAfter(nextTip)) {
         _tip();
-        nextTip = now.add(Duration(seconds: 45 + rnd.nextInt(40)));
+        nextTip = now.add(Duration(seconds: 100 + rnd.nextInt(80)));
       } else if (_hasLate && now.isAfter(nextWorry)) {
         _readLate();
-        nextWorry = now.add(Duration(seconds: 140 + rnd.nextInt(80)));
+        nextWorry = now.add(Duration(seconds: 180 + rnd.nextInt(100)));
       }
     }
-    // stroll to another spot when it has been quiet for a while
-    if (!dragging && !walking && !asleep && idleFor.inSeconds >= 12 && DateTime.now().isAfter(nextStroll)) {
-      _stroll();
-    }
+    const asleep = false;
     if (changed || asleep != _asleep) {
       _asleep = asleep;
       setState(() {});
@@ -274,33 +278,40 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
 
   bool _asleep = false;
 
-  void _stroll() {
-    final nfx = (fx + (rnd.nextDouble() - 0.5) * 0.8).clamp(0.0, 1.0).toDouble();
-    final nfy = (fy + (rnd.nextDouble() - 0.5) * 0.7).clamp(0.0, 1.0).toDouble();
-    final dist = math.sqrt(math.pow((nfx - fx) * (_maxX - _minX), 2) + math.pow((nfy - fy) * (_maxY - _minY), 2));
-    final ms = (dist * 9).clamp(700.0, 3200.0).round();
-    setState(() {
-      walking = true;
-      moveDur = Duration(milliseconds: ms);
-      fx = nfx;
-      fy = nfy;
+  void _hide() {
+    if (hidden || !appearing) return;
+    appearing = false;
+    _react(BotMood.sleepy, ms: 900);
+    pres.duration = const Duration(milliseconds: 900);
+    pres.animateTo(0, curve: Curves.linear).whenComplete(() {
+      if (mounted && !appearing) setState(() => hidden = true);
     });
-    nextStroll = DateTime.now().add(Duration(seconds: 18 + rnd.nextInt(22)));
-    Timer(Duration(milliseconds: ms + 80), () {
-      if (!mounted) return;
-      setState(() {
-        walking = false;
-        moveDur = Duration.zero;
-      });
-      _save();
-      ctrl.play(BotAction.giggle);
-    });
+    setState(() {});
+  }
+
+  void _appear() {
+    lastUse = DateTime.now();
+    if (appearing && !hidden) return;
+    appearing = true;
+    hidden = false;
+    pres.duration = const Duration(milliseconds: 750);
+    pres.animateTo(1, curve: Curves.linear);
+    setState(() {});
+    ctrl.play(BotAction.giggle);
   }
 
   // ---------- reactions ----------
   void _say(String? text, {int seconds = 4}) {
     bubbleTimer?.cancel();
     if (text == null) return;
+    if (hidden || !appearing) {
+      _appear();
+      bubbleTimer = Timer(const Duration(milliseconds: 600), () {
+        if (mounted) _say(text, seconds: seconds);
+      });
+      return;
+    }
+    lastUse = DateTime.now();
     setState(() => bubble = text);
     bubbleTimer = Timer(Duration(seconds: seconds), () {
       if (mounted) setState(() => bubble = null);
@@ -378,7 +389,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     final tips = <String>[
       'Tap me to talk',
       'Drag me anywhere',
-      'Long-press to see me dance',
+      if (!kNeo) 'Long-press to see me dance',
       if (todays > 0) 'Tasks due today: $todays',
       if (lateInv > 0) 'Late invoices: $lateInv',
       'Throw me across the screen!',
@@ -533,6 +544,24 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
     final mood = dragging ? BotMood.surprised : (temp ?? base);
     final mq = MediaQuery.of(context);
     pad = mq.padding;
+    final Widget head = kNeo
+        ? NeoBotHead(size: _size, presence: pres, appearing: appearing, mood: mood, look: look, controller: ctrl, timerOf: _timerText, talkOf: _talk)
+        : SizedBox(
+            width: _size,
+            height: _size,
+            child: Stack(alignment: Alignment.center, children: [
+              AnimatedBuilder(
+                animation: pres,
+                builder: (_, child) {
+                  final pc = pres.value.clamp(0.0, 1.0).toDouble();
+                  final k = appearing ? Curves.easeOutBack.transform(pc) : Curves.easeInOutCubic.transform(pc);
+                  return Opacity(opacity: (pc / 0.35).clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: 0.06 + 0.94 * k, child: child));
+                },
+                child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: false, calm: true, controller: ctrl, timerOf: _timerText, talkOf: _talk)),
+              ),
+              PresenceDot(presence: pres, color: const Color(0xFF59D8B0)),
+            ]),
+          );
     return LayoutBuilder(builder: (context, c) {
       area = Size(c.maxWidth, c.maxHeight);
       final pos = _pos;
@@ -569,9 +598,12 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
           top: pos.dy,
           width: _size,
           height: _size,
-          child: GestureDetector(
+          child: IgnorePointer(
+            ignoring: hidden,
+            child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
+              lastUse = DateTime.now();
               HapticFeedback.selectionClick();
               _react(BotMood.happy, ms: 700);
               Future.delayed(const Duration(milliseconds: 420), () {
@@ -579,11 +611,13 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
               });
             },
             onLongPress: () {
+              lastUse = DateTime.now();
               HapticFeedback.mediumImpact();
               ctrl.play(BotAction.dance);
-              _say('Let us dance!');
+              if (!kNeo) _say('Let us dance!');
             },
             onPanStart: (_) {
+              lastUse = DateTime.now();
               phys.stop();
               vel = Offset.zero;
               HapticFeedback.lightImpact();
@@ -598,6 +632,7 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
               });
             },
             onPanEnd: (d) {
+              lastUse = DateTime.now();
               setState(() {
                 dragging = false;
                 look = Offset.zero;
@@ -617,10 +652,25 @@ class _FloatingMascotState extends State<FloatingMascot> with SingleTickerProvid
               scale: dragging ? 1.12 : 1,
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,
-              child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: walking, controller: ctrl, timerOf: _timerText, talkOf: _talk)),
+              child: head,
             ),
           ),
+          ),
         ),
+        if (hidden)
+          Positioned(
+            left: pos.dx + _size / 2 - 26,
+            top: pos.dy + _size / 2 - 26,
+            width: 52,
+            height: 52,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                _appear();
+              },
+            ),
+          ),
       ]);
     });
   }
