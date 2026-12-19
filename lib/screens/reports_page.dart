@@ -159,12 +159,12 @@ class _ReportsPageState extends State<ReportsPage> {
           child: Row(children: [
             SquareBtn(
               onTap: sortedYears.contains(year - 1) ? () => setState(() => year--) : null,
-              child: Icon(Icons.chevron_left_rounded, size: 22, color: sortedYears.contains(year - 1) ? C.navy : C.muted),
+              child: Icon(Icons.chevron_left_rounded, size: 22, color: sortedYears.contains(year - 1) ? C.fg : C.muted),
             ),
             Expanded(child: Center(child: Text('$year', style: inter(22, w: FontWeight.w800)))),
             SquareBtn(
               onTap: sortedYears.contains(year + 1) ? () => setState(() => year++) : null,
-              child: Icon(Icons.chevron_right_rounded, size: 22, color: sortedYears.contains(year + 1) ? C.navy : C.muted),
+              child: Icon(Icons.chevron_right_rounded, size: 22, color: sortedYears.contains(year + 1) ? C.fg : C.muted),
             ),
           ]),
         ),
@@ -189,8 +189,8 @@ class _ReportsPageState extends State<ReportsPage> {
                 onTap: () => setState(() => factor = f.$1),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(color: factor == f.$1 ? C.navy : C.tealSoft, borderRadius: BorderRadius.circular(14)),
-                  child: Text(f.$2, style: inter(10.5, w: FontWeight.w800, color: factor == f.$1 ? Colors.white : C.ink)),
+                  decoration: BoxDecoration(color: factor == f.$1 ? C.selFill : (kNeo ? const Color(0xFF2A2A2E) : C.tealSoft), borderRadius: BorderRadius.circular(14)),
+                  child: Text(f.$2, style: inter(10.5, w: FontWeight.w800, color: factor == f.$1 ? C.onSel : C.ink)),
                 ),
               ),
           ]),

@@ -199,7 +199,7 @@ class ProjectFiles extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(14, 11, 10, 11),
             decoration: cardDeco(18),
             child: Row(children: [
-              Icon(l.file ? Icons.insert_drive_file_rounded : Icons.link_rounded, size: 18, color: C.navy),
+              Icon(l.file ? Icons.insert_drive_file_rounded : Icons.link_rounded, size: 18, color: C.fg),
               const SizedBox(width: 10),
               Expanded(child: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(12.5, color: C.ink))),
               GestureDetector(
@@ -247,19 +247,17 @@ class ProjectDocsRow extends StatelessWidget {
     final nCon = s.docsOf(p.id, kind: 'contract').length;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10),
-      child: Row(children: [
+      child: ActionGrid([
         ActionTile(
           label: nProp == 0 ? 'PROPOSAL' : 'PROPOSALS ($nProp)',
           icon: Icons.description_rounded,
           onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocsPage(projectId: p.id, kind: 'proposal'))),
         ),
-        const SizedBox(width: 10),
         ActionTile(
           label: nCon == 0 ? 'CONTRACT' : 'CONTRACTS ($nCon)',
           icon: Icons.gavel_rounded,
           onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocsPage(projectId: p.id, kind: 'contract'))),
         ),
-        const SizedBox(width: 10),
         ActionTile(
           label: 'CLIENT\nPAGE',
           icon: Icons.language_rounded,

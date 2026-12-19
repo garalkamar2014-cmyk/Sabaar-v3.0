@@ -1,13 +1,13 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'dart:ui' show Canvas, Color, Offset, Paint, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
+import 'dart:ui' show Canvas, Color, Offset, Paint, PaintingStyle, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
 import 'package:flutter/painting.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'extras.dart';
 import 'models.dart';
-import 'theme.dart' show money, kCurrency;
+import 'theme.dart' show money, kCurrency, kNeo;
 
 String _dateLong(DateTime d, bool ar) {
   const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -79,12 +79,72 @@ class _Blk {
   _Blk(this.h, this.draw);
 }
 
+/// Colours of one document look. [light] follows the classic Sabaar theme (mint, navy, lime on cream);
+/// [dark] follows NEO (black pages, one lime, one blue).
+class _S {
+  final bool dark;
+  final Color page, ink, muted, card, rowBg, accent, accentInk, heroBg, heroInk, heroSub, totalBg, totalInk, line, chipBg, chipInk;
+  const _S({
+    required this.dark,
+    required this.page,
+    required this.ink,
+    required this.muted,
+    required this.card,
+    required this.rowBg,
+    required this.accent,
+    required this.accentInk,
+    required this.heroBg,
+    required this.heroInk,
+    required this.heroSub,
+    required this.totalBg,
+    required this.totalInk,
+    required this.line,
+    required this.chipBg,
+    required this.chipInk,
+  });
+
+  static const light = _S(
+    dark: false,
+    page: Color(0xFFFBFAF5),
+    ink: Color(0xFF2F3630),
+    muted: Color(0xFF7C8590),
+    card: Color(0xFFF1F0E3),
+    rowBg: Color(0xFFE6EEE8),
+    accent: Color(0xFFA6C93B),
+    accentInk: Color(0xFF1D2A4A),
+    heroBg: Color(0xFF1D2A4A),
+    heroInk: Color(0xFFFFFFFF),
+    heroSub: Color(0xFFD8E4A8),
+    totalBg: Color(0xFF1D2A4A),
+    totalInk: Color(0xFFFFFFFF),
+    line: Color(0xFFCBD3C6),
+    chipBg: Color(0xFFCCE6DD),
+    chipInk: Color(0xFF1D2A4A),
+  );
+
+  static const darkLook = _S(
+    dark: true,
+    page: Color(0xFF0D0D0F),
+    ink: Color(0xFFF2F2F0),
+    muted: Color(0xFF8D8D95),
+    card: Color(0xFF1B1B1E),
+    rowBg: Color(0xFF242428),
+    accent: Color(0xFFD8FF2A),
+    accentInk: Color(0xFF15161A),
+    heroBg: Color(0xFFD8FF2A),
+    heroInk: Color(0xFF15161A),
+    heroSub: Color(0xFF5B6812),
+    totalBg: Color(0xFFD8FF2A),
+    totalInk: Color(0xFF15161A),
+    line: Color(0xFF2E2E33),
+    chipBg: Color(0xFF3D63FF),
+    chipInk: Color(0xFFFFFFFF),
+  );
+}
+
 /// A4 pages drawn with Flutter's text engine (correct Arabic shaping), placed in a PDF as images.
+/// The look follows the app: classic = mint/navy/lime on cream, NEO = black pages with one lime and one blue.
 class DocPdf {
-  static const _navy = Color(0xFF1D2A4A);
-  static const _lime = Color(0xFFA6C93B);
-  static const _ink = Color(0xFF2B2B2B);
-  static const _soft = Color(0xFFF1F2F0);
   static const double _w = 595, _h = 842, _m = 44, _k = 3;
 
   static String fileName(DocItem d) => '${d.kind}-${d.title.replaceAll(RegExp(r'[^\w\u0600-\u06FF]+'), '_')}.pdf';
@@ -93,6 +153,8 @@ class DocPdf {
 
   static Future<Uint8List> build(DocItem d, AppState s) async {
     final ar = d.lang == 'ar';
+    final neo = kNeo;
+    final st = neo ? _S.darkLook : _S.light;
     final family = ar ? 'BalooBhaijaan2' : 'Inter';
     final dir = ar ? TextDirection.rtl : TextDirection.ltr;
     final cw = _w - _m * 2;
@@ -100,104 +162,256 @@ class DocPdf {
     final p = s.project(d.projectId);
     final client = p?.clientObj?.name ?? '';
 
-    TextPainter tp(String t, double size, {FontWeight w = FontWeight.w400, Color c = _ink, double? width, TextAlign? align}) {
+    // text laid out to a fixed width (so Arabic lines up to the right) or to its own width ([fill] false)
+    TextPainter tp(String t, double size, {FontWeight w = FontWeight.w400, Color? c, double? width, TextAlign? align, bool fill = true}) {
       final x = TextPainter(
-        text: TextSpan(text: t, style: TextStyle(fontFamily: family, fontSize: size, fontWeight: w, color: c, height: ar ? 1.55 : 1.45, leadingDistribution: TextLeadingDistribution.even)),
+        text: TextSpan(text: t, style: TextStyle(fontFamily: family, fontSize: size, fontWeight: w, color: c ?? st.ink, height: ar ? 1.55 : 1.42, leadingDistribution: TextLeadingDistribution.even)),
         textDirection: dir,
         textAlign: align ?? TextAlign.start,
       );
-      x.layout(maxWidth: width ?? cw);
+      final ww = width ?? cw;
+      if (fill) {
+        x.layout(minWidth: ww, maxWidth: ww);
+      } else {
+        x.layout(maxWidth: ww);
+      }
       return x;
     }
 
+    // x of a box that starts at [left] inside a row of width [rowW]: mirrored for Arabic
+    double bx(double left, double boxW, double rowW) => ar ? rowW - left - boxW : left;
+
     final blocks = <_Blk>[];
     void gap(double g) => blocks.add(_Blk(g, (c, y) {}));
-    void text(String t, double size, {FontWeight w = FontWeight.w400, Color c = _ink}) {
-      final x = tp(t, size, w: w, c: c);
-      blocks.add(_Blk(x.height, (cv, y) => x.paint(cv, Offset(0, y))));
-    }
 
-    // header band
-    final title = tp(d.title, 24, w: FontWeight.w800, c: Colors0.white, width: cw - 36);
-    final sub = tp([if (client.isNotEmpty) client, _dateLong(d.at, ar)].join('   ·   '), 11, c: const Color(0xFFD8E4A8), width: cw - 36);
-    final bandH = 28 + title.height + 6 + sub.height + 24;
-    blocks.add(_Blk(bandH, (cv, y) {
-      cv.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, y, cw, bandH), const Radius.circular(22)), Paint()..color = _navy);
-      cv.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(18, y + 16, 34, 5), const Radius.circular(3)), Paint()..color = _lime);
-      title.paint(cv, Offset(18, y + 28));
-      sub.paint(cv, Offset(18, y + 28 + title.height + 6));
-    }));
-    gap(20);
+    RRect rr(double x, double y, double w, double h, double r) => RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r));
 
-    for (final sec in d.sections) {
-      if (sec.title.trim().isEmpty && sec.body.trim().isEmpty) continue;
-      if (sec.title.trim().isNotEmpty) {
-        final h = tp(sec.title.toUpperCase(), 11.5, w: FontWeight.w800, c: _navy);
-        blocks.add(_Blk(h.height + 4, (cv, y) {
-          cv.drawCircle(Offset(ar ? cw - 4 : 4, y + h.height / 2 + 1), 3.2, Paint()..color = _lime);
-          h.paint(cv, Offset(ar ? -14 : 14, y));
-        }));
-        // title text is shifted to leave room for the dot
-      }
-      for (final para in sec.body.split('\n')) {
-        if (para.trim().isEmpty) {
-          gap(6);
-          continue;
-        }
-        final x = tp(para, 12);
-        blocks.add(_Blk(x.height, (cv, y) => x.paint(cv, Offset(0, y))));
-      }
-      gap(14);
-      if (d.kind == 'proposal' && sec.title == (ar ? 'نطاق العمل' : 'Scope of work')) {}
-    }
-
-    // price table of a proposal
+    // ───────── quote of this document (price table) and the fee shown in the header
     Invoice? q;
     for (final i in s.allInvoices) {
       if (d.quoteId.isNotEmpty && i.id == d.quoteId) q = i;
     }
-    if (d.kind == 'proposal' && q != null) {
-      final h = tp(ar ? 'الاستثمار' : 'INVESTMENT', 11.5, w: FontWeight.w800, c: _navy);
-      blocks.add(_Blk(h.height + 6, (cv, y) => h.paint(cv, Offset(0, y))));
-      for (final l in q.lines) {
-        final a = tp(l.name, 11.5, width: cw - 130);
-        final b = tp('${money(l.total)} ${q.cur}', 11.5, w: FontWeight.w700, width: 120, align: ar ? TextAlign.left : TextAlign.right);
-        final rh = (a.height > b.height ? a.height : b.height) + 14;
-        blocks.add(_Blk(rh, (cv, y) {
-          cv.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, y, cw, rh - 4), const Radius.circular(10)), Paint()..color = _soft);
-          a.paint(cv, Offset(ar ? cw - 12 - a.width : 12, y + 5));
-          b.paint(cv, Offset(ar ? 12 : cw - 12 - 120, y + 5));
-        }));
+    Invoice? feeQuote = q;
+    if (feeQuote == null && p != null) {
+      for (final i in s.invoicesOf(p.id)) {
+        if (i.quote && feeQuote == null) feeQuote = i;
       }
-      if (q.discountAmt > 0 || q.taxAmt > 0) {
-        final extra = [if (q.discountAmt > 0) '${ar ? 'خصم' : 'Discount'}: -${money(q.discountAmt)}', if (q.taxAmt > 0) '${ar ? 'ضريبة' : 'Tax'}: ${money(q.taxAmt)}'].join('     ');
-        final x = tp(extra, 10.5, c: const Color(0xFF6B7480));
-        blocks.add(_Blk(x.height + 4, (cv, y) => x.paint(cv, Offset(0, y))));
+    }
+    final isProposal = d.kind == 'proposal';
+    final kindLabel = isProposal ? (ar ? 'عرض سعر' : 'PROPOSAL') : (ar ? 'عقد اتفاق' : 'AGREEMENT');
+    final dateText = _dateLong(d.at, ar);
+
+    // ───────── header
+    if (!neo) {
+      final chip = tp(kindLabel, 9.5, w: FontWeight.w800, c: st.accentInk, fill: false, width: 140);
+      final who = tp(me.name.toUpperCase(), 9.5, w: FontWeight.w700, c: st.heroSub, fill: false, width: cw / 2);
+      final title = tp(d.title, 25, w: FontWeight.w800, c: st.heroInk, width: cw - 44);
+      final sub = tp([if (client.isNotEmpty) client, dateText].join('   ·   '), 11, c: st.heroSub, width: cw - 44);
+      final heroH = 20 + 24 + 16 + title.height + 6 + sub.height + 22;
+      blocks.add(_Blk(heroH, (cv, y) {
+        cv.drawRRect(rr(0, y, cw, heroH, 26), Paint()..color = st.heroBg);
+        cv.drawCircle(Offset(ar ? 34 : cw - 34, y + 30), 70, Paint()..color = st.accent.withOpacity(0.13));
+        cv.drawCircle(Offset(ar ? 90 : cw - 90, y + heroH), 46, Paint()..color = st.chipBg.withOpacity(0.10));
+        final cwid = chip.width + 26;
+        cv.drawRRect(rr(bx(22, cwid, cw), y + 20, cwid, 24, 12), Paint()..color = st.accent);
+        chip.paint(cv, Offset(bx(22, cwid, cw) + 13, y + 20 + (24 - chip.height) / 2));
+        who.paint(cv, Offset(ar ? 22 : cw - 22 - who.width, y + 20 + (24 - who.height) / 2));
+        title.paint(cv, Offset(22, y + 20 + 24 + 16));
+        sub.paint(cv, Offset(22, y + 20 + 24 + 16 + title.height + 6));
+      }));
+      gap(12);
+
+      // three small cells under the header
+      final cells = <(String, String)>[
+        (ar ? 'العميل' : 'CLIENT', client.isEmpty ? '—' : client),
+        (ar ? 'المشروع' : 'PROJECT', p?.name ?? '—'),
+        (ar ? 'التسليم' : 'DELIVERY', p == null ? '—' : _dateLong(p.due, ar)),
+      ];
+      const cg = 8.0;
+      final cwc = (cw - cg * 2) / 3;
+      final labs = [for (final c in cells) tp(c.$1, 8.5, w: FontWeight.w700, c: st.muted, width: cwc - 24)];
+      final vals = [for (final c in cells) tp(c.$2, 11, w: FontWeight.w700, c: st.ink, width: cwc - 24)];
+      var rowH = 0.0;
+      for (int i = 0; i < 3; i++) {
+        final hh = 14 + labs[i].height + vals[i].height + 14;
+        if (hh > rowH) rowH = hh;
       }
-      final tot = tp('${ar ? 'الإجمالي' : 'TOTAL'}   ${money(q.total)} ${q.cur}', 15, w: FontWeight.w800, c: Colors0.white, width: cw - 32);
-      blocks.add(_Blk(tot.height + 22, (cv, y) {
-        cv.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, y + 6, cw, tot.height + 14), const Radius.circular(14)), Paint()..color = _navy);
-        tot.paint(cv, Offset(16, y + 13));
+      blocks.add(_Blk(rowH, (cv, y) {
+        for (int i = 0; i < 3; i++) {
+          final x = bx(i * (cwc + cg), cwc, cw);
+          cv.drawRRect(rr(x, y, cwc, rowH, 18), Paint()..color = st.card);
+          labs[i].paint(cv, Offset(x + 12, y + 14));
+          vals[i].paint(cv, Offset(x + 12, y + 14 + labs[i].height));
+        }
+      }));
+      gap(18);
+    } else {
+      final chip = tp(kindLabel, 9.5, w: FontWeight.w800, c: st.accent, fill: false, width: 140);
+      final dt = tp(dateText, 10, c: st.muted, fill: false, width: 200);
+      blocks.add(_Blk(30, (cv, y) {
+        final cwid = chip.width + 28;
+        cv.drawRRect(rr(bx(0, cwid, cw), y, cwid, 26, 13), Paint()
+          ..color = st.accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2);
+        chip.paint(cv, Offset(bx(0, cwid, cw) + 14, y + (26 - chip.height) / 2));
+        dt.paint(cv, Offset(ar ? 0 : cw - dt.width, y + (26 - dt.height) / 2));
       }));
       gap(14);
+      final title = tp(d.title, 34, w: FontWeight.w300, c: st.ink, width: cw);
+      blocks.add(_Blk(title.height, (cv, y) => title.paint(cv, Offset(0, y))));
+      gap(18);
+
+      // big lime card: the fee (or the client when there is no quote yet)
+      final label = tp(feeQuote != null ? (isProposal ? (ar ? 'الإجمالي' : 'TOTAL') : (ar ? 'المقابل' : 'FEE')) : (ar ? 'العميل' : 'CLIENT'), 10, w: FontWeight.w800, c: st.heroSub, width: cw - 48);
+      final big = tp(feeQuote != null ? '${money(feeQuote.total)} ${feeQuote.cur}' : (client.isEmpty ? (p?.name ?? '') : client), feeQuote != null ? 44 : 32, w: FontWeight.w300, c: st.heroInk, width: cw - 48);
+      final metaA = tp(client.isEmpty ? (p?.name ?? '') : client, 10, w: FontWeight.w700, c: st.accent, fill: false, width: cw / 2 - 40);
+      final metaB = tp(p == null ? '' : _dateLong(p.due, ar), 10, w: FontWeight.w700, c: st.accent, fill: false, width: cw / 2 - 40);
+      final heroH = 24 + label.height + 2 + big.height + 18 + 30 + 22;
+      blocks.add(_Blk(heroH, (cv, y) {
+        cv.drawRRect(rr(0, y, cw, heroH, 34), Paint()..color = st.heroBg);
+        label.paint(cv, Offset(24, y + 24));
+        big.paint(cv, Offset(24, y + 24 + label.height + 2));
+        final my = y + heroH - 22 - 30;
+        var cx = 0.0;
+        for (final m in [metaA, metaB]) {
+          if (m.width < 1) continue;
+          final wd = m.width + 28;
+          cv.drawRRect(rr(bx(24 + cx, wd, cw), my, wd, 30, 15), Paint()..color = st.heroInk);
+          m.paint(cv, Offset(bx(24 + cx, wd, cw) + 14, my + (30 - m.height) / 2));
+          cx += wd + 8;
+        }
+      }));
+      gap(18);
     }
 
-    // signatures of a contract
+    // ───────── sections
+    final maxCard = _h - _m * 2 - 50;
+    var no = 0;
+    for (final sec in d.sections) {
+      if (sec.title.trim().isEmpty && sec.body.trim().isEmpty) continue;
+      no++;
+      final pad = neo ? 20.0 : 16.0;
+      final numW = neo ? 46.0 : 32.0;
+      final inner = cw - pad * 2;
+      final numT = tp(no.toString().padLeft(2, '0'), neo ? 20 : 10.5, w: neo ? FontWeight.w300 : FontWeight.w800, c: neo ? st.accent : Colors0.white, width: neo ? numW : 26, align: TextAlign.center);
+      final titleT = sec.title.trim().isEmpty ? null : tp(neo ? sec.title : sec.title.toUpperCase(), neo ? 17 : 11.5, w: neo ? FontWeight.w300 : FontWeight.w800, c: neo ? st.ink : st.accentInk, width: inner - numW - 6);
+      final headH = titleT == null ? 0.0 : (titleT.height > 28 ? titleT.height : 28.0);
+      final paras = <TextPainter>[];
+      for (final para in sec.body.split('\n')) {
+        if (para.trim().isEmpty) continue;
+        paras.add(tp(para, neo ? 11.5 : 11.5, c: st.ink, width: inner));
+      }
+      // split a very long section over several cards
+      final chunks = <List<TextPainter>>[[]];
+      var used = pad + headH + 10;
+      for (final x in paras) {
+        if (used + x.height + 4 > maxCard && chunks.last.isNotEmpty) {
+          chunks.add([]);
+          used = pad;
+        }
+        chunks.last.add(x);
+        used += x.height + 5;
+      }
+      for (int ci = 0; ci < chunks.length; ci++) {
+        final list = chunks[ci];
+        final first = ci == 0;
+        var bodyH = 0.0;
+        for (final x in list) {
+          bodyH += x.height + 5;
+        }
+        final cardH = pad + (first ? headH + 10 : 0) + bodyH + pad - 5;
+        blocks.add(_Blk(cardH + 10, (cv, y) {
+          cv.drawRRect(rr(0, y, cw, cardH, neo ? 28 : 22), Paint()..color = st.card);
+          if (neo) {
+            cv.drawRRect(rr(0, y, cw, cardH, 28), Paint()
+              ..color = st.line
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1);
+          }
+          var yy = y + pad;
+          if (first && titleT != null) {
+            if (neo) {
+              numT.paint(cv, Offset(bx(pad, numW, cw), yy + (headH - numT.height) / 2));
+            } else {
+              final nx = bx(pad, 26, cw);
+              cv.drawCircle(Offset(nx + 13, yy + headH / 2), 13, Paint()..color = st.accentInk);
+              numT.paint(cv, Offset(nx, yy + (headH - numT.height) / 2));
+            }
+            titleT.paint(cv, Offset(bx(pad + numW + 6, inner - numW - 6, cw), yy + (headH - titleT.height) / 2));
+            yy += headH + 10;
+          }
+          for (final x in list) {
+            x.paint(cv, Offset(pad, yy));
+            yy += x.height + 5;
+          }
+        }));
+      }
+    }
+
+    // ───────── price table of a proposal
+    if (isProposal && q != null) {
+      final qq = q!;
+      gap(6);
+      final h = tp(ar ? 'الاستثمار' : 'INVESTMENT', neo ? 17 : 11.5, w: neo ? FontWeight.w300 : FontWeight.w800, c: neo ? st.ink : st.accentInk, width: cw - 6);
+      blocks.add(_Blk(h.height + 8, (cv, y) {
+        cv.drawCircle(Offset(ar ? cw - 3 : 3, y + h.height / 2), 3.2, Paint()..color = st.accent);
+        h.paint(cv, Offset(ar ? -12 : 12, y));
+      }));
+      for (final l in qq.lines) {
+        final a = tp(l.name, 11.5, width: cw - 24 - 130 - 8);
+        final b = tp('${money(l.total)} ${qq.cur}', 11.5, w: FontWeight.w700, c: neo ? st.accent : st.ink, width: 130, align: ar ? TextAlign.left : TextAlign.right);
+        final rh = (a.height > b.height ? a.height : b.height) + 16;
+        blocks.add(_Blk(rh + 4, (cv, y) {
+          cv.drawRRect(rr(0, y, cw, rh, neo ? 22 : 14), Paint()..color = neo ? st.card : st.rowBg);
+          a.paint(cv, Offset(ar ? cw - 12 - (cw - 24 - 130 - 8) : 12, y + 8));
+          b.paint(cv, Offset(ar ? 12 : cw - 12 - 130, y + 8));
+        }));
+      }
+      if (qq.discountAmt > 0 || qq.taxAmt > 0) {
+        final extra = [if (qq.discountAmt > 0) '${ar ? 'خصم' : 'Discount'}: -${money(qq.discountAmt)}', if (qq.taxAmt > 0) '${ar ? 'ضريبة' : 'Tax'}: ${money(qq.taxAmt)}'].join('     ');
+        final x = tp(extra, 10.5, c: st.muted, width: cw - 12);
+        blocks.add(_Blk(x.height + 6, (cv, y) => x.paint(cv, Offset(6, y + 2))));
+      }
+      final tl = tp(ar ? 'الإجمالي' : 'TOTAL', 11, w: FontWeight.w800, c: st.totalInk, fill: false, width: 120);
+      final ta = tp('${money(qq.total)} ${qq.cur}', neo ? 22 : 16, w: neo ? FontWeight.w300 : FontWeight.w800, c: neo ? st.totalInk : st.accent, fill: false, width: cw - 150);
+      final th = (neo ? 30.0 : 22.0) + (ta.height > tl.height ? ta.height : tl.height);
+      blocks.add(_Blk(th + 14, (cv, y) {
+        cv.drawRRect(rr(0, y + 6, cw, th, neo ? 30 : 18), Paint()..color = st.totalBg);
+        final padx = neo ? 24.0 : 18.0;
+        tl.paint(cv, Offset(bx(padx, tl.width, cw), y + 6 + (th - tl.height) / 2));
+        ta.paint(cv, Offset(ar ? padx : cw - padx - ta.width, y + 6 + (th - ta.height) / 2));
+      }));
+      gap(10);
+    }
+
+    // ───────── signatures of a contract
     if (d.kind == 'contract') {
-      gap(18);
-      final l1 = tp(ar ? 'الطرف الأول: ${me.name}' : 'Designer: ${me.name}', 11, w: FontWeight.w600, width: cw / 2 - 20);
-      final l2 = tp(ar ? 'الطرف الثاني: ${client.isEmpty ? 'العميل' : client}' : 'Client: ${client.isEmpty ? '________' : client}', 11, w: FontWeight.w600, width: cw / 2 - 20);
-      final l3 = tp(ar ? 'التوقيع / التاريخ' : 'Signature / Date', 9.5, c: const Color(0xFF8A929C), width: cw / 2 - 20);
-      final l4 = tp(ar ? 'التوقيع / التاريخ' : 'Signature / Date', 9.5, c: const Color(0xFF8A929C), width: cw / 2 - 20);
-      blocks.add(_Blk(96, (cv, y) {
-        final lp = Paint()..color = _ink..strokeWidth = 0.8;
-        final xa = ar ? cw / 2 + 20 : 0.0, xb = ar ? 0.0 : cw / 2 + 20;
-        l1.paint(cv, Offset(xa + (ar ? cw / 2 - 20 - l1.width : 0), y));
-        l2.paint(cv, Offset(xb + (ar ? cw / 2 - 20 - l2.width : 0), y));
-        cv.drawLine(Offset(xa, y + 60), Offset(xa + cw / 2 - 20, y + 60), lp);
-        cv.drawLine(Offset(xb, y + 60), Offset(xb + cw / 2 - 20, y + 60), lp);
-        l3.paint(cv, Offset(xa + (ar ? cw / 2 - 20 - l3.width : 0), y + 64));
-        l4.paint(cv, Offset(xb + (ar ? cw / 2 - 20 - l4.width : 0), y + 64));
+      gap(8);
+      final bw = (cw - 12) / 2;
+      final names = [
+        ar ? 'الطرف الأول: ${me.name}' : 'Designer: ${me.name}',
+        ar ? 'الطرف الثاني: ${client.isEmpty ? 'العميل' : client}' : 'Client: ${client.isEmpty ? '________' : client}',
+      ];
+      final nt = [for (final n in names) tp(n, 11, w: FontWeight.w700, c: st.ink, width: bw - 32)];
+      final sg = [for (int i = 0; i < 2; i++) tp(ar ? 'التوقيع / التاريخ' : 'Signature / Date', 9, c: st.muted, width: bw - 32)];
+      const boxH = 118.0;
+      blocks.add(_Blk(boxH + 6, (cv, y) {
+        for (int i = 0; i < 2; i++) {
+          final x = bx(i * (bw + 12), bw, cw);
+          cv.drawRRect(rr(x, y, bw, boxH, neo ? 26 : 20), Paint()..color = st.card);
+          if (neo) {
+            cv.drawRRect(rr(x, y, bw, boxH, 26), Paint()
+              ..color = st.line
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1);
+          }
+          nt[i].paint(cv, Offset(x + 16, y + 14));
+          cv.drawLine(Offset(x + 16, y + 84), Offset(x + bw - 16, y + 84), Paint()
+            ..color = neo ? st.accent : st.accentInk
+            ..strokeWidth = neo ? 1.4 : 0.9);
+          sg[i].paint(cv, Offset(x + 16, y + 88));
+        }
       }));
     }
 
@@ -221,14 +435,28 @@ class DocPdf {
       final rec = ui.PictureRecorder();
       final c = Canvas(rec, Rect.fromLTWH(0, 0, _w * _k, _h * _k));
       c.scale(_k);
-      c.drawRect(Rect.fromLTWH(0, 0, _w, _h), Paint()..color = Colors0.white);
+      c.drawRect(Rect.fromLTWH(0, 0, _w, _h), Paint()..color = st.page);
+      // page decoration
+      if (neo) {
+        c.drawCircle(Offset(ar ? 40 : _w - 40, -10), 130, Paint()..color = const Color(0xFF3D63FF).withOpacity(0.16));
+        c.drawCircle(Offset(ar ? _w - 30 : 30, _h + 10), 90, Paint()..color = st.accent.withOpacity(0.06));
+      } else {
+        c.drawCircle(Offset(ar ? 40 : _w - 40, -20), 120, Paint()..color = st.chipBg.withOpacity(0.55));
+        c.drawCircle(Offset(ar ? 110 : _w - 110, -6), 38, Paint()..color = st.accent.withOpacity(0.30));
+      }
       c.save();
       c.translate(_m, 0);
       for (final e in pages[i]) {
         e.$1.draw(c, e.$2);
       }
-      final f = tp(foot.isEmpty ? '' : '$foot     ${i + 1}/${pages.length}', 9, c: const Color(0xFF8A929C), align: TextAlign.center);
-      f.paint(c, Offset(0, _h - _m + 4));
+      // footer
+      c.drawLine(Offset(0, _h - _m - 4), Offset(cw, _h - _m - 4), Paint()
+        ..color = st.line
+        ..strokeWidth = 0.8);
+      final f = tp(foot.isEmpty ? '' : foot, 8.5, c: st.muted, width: cw - 60);
+      final pg = tp('${i + 1} / ${pages.length}', 8.5, w: FontWeight.w700, c: neo ? st.accent : st.accentInk, fill: false, width: 60);
+      f.paint(c, Offset(ar ? 60 : 0, _h - _m + 4));
+      pg.paint(c, Offset(ar ? 0 : cw - pg.width, _h - _m + 4));
       c.restore();
       final img = await rec.endRecording().toImage((_w * _k).round(), (_h * _k).round());
       final data = await img.toByteData(format: ui.ImageByteFormat.png);

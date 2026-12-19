@@ -25,7 +25,7 @@ class DocsPage extends StatelessWidget {
       title: title,
       sub: '${list.length}',
       actions: [
-        SquareBtn(bg: C.limeBright, onTap: () => createDocFlow(context, projectId: projectId, kind: kind), child: Icon(Icons.add_rounded, size: 22, color: C.navy)),
+        SquareBtn(bg: C.limeBright, onTap: () => createDocFlow(context, projectId: projectId, kind: kind), child: Icon(Icons.add_rounded, size: 22, color: kNeo ? const Color(0xFF15161A) : C.navy)),
       ],
       children: [
         if (list.isEmpty) const Padding(padding: EdgeInsets.only(top: 30), child: EmptyState()),
@@ -82,8 +82,8 @@ Future<void> createDocFlow(BuildContext context, {String projectId = '', String 
             onTap: f,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: on ? C.navy : C.popupCell, borderRadius: BorderRadius.circular(13)),
-              child: Text(t, style: inter(9.5, w: FontWeight.w700, color: on ? Colors.white : C.popupInk)),
+              decoration: BoxDecoration(color: on ? C.selFill : C.popupCell, borderRadius: BorderRadius.circular(13)),
+              child: Text(t, style: inter(9.5, w: FontWeight.w700, color: on ? C.onSel : C.popupInk)),
             ),
           );
       final quotes = s.invoicesOf(pid).where((i) => i.quote).toList();
@@ -214,32 +214,70 @@ class _DocEditorPageState extends State<DocEditorPage> {
               }
             },
             child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(24)),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+              decoration: BoxDecoration(color: kNeo ? C.limeBright : C.navy, borderRadius: BorderRadius.circular(kNeo ? 34 : 26)),
               child: Directionality(
                 textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
-                child: Row(children: [Expanded(child: Text(doc.title, style: inter(18, w: FontWeight.w800, color: Colors.white)))]),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: kNeo ? const Color(0xFF15161A) : C.lime,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      doc.kind == 'contract' ? (ar ? 'عقد اتفاق' : 'AGREEMENT') : (ar ? 'عرض سعر' : 'PROPOSAL'),
+                      style: inter(9.5, w: FontWeight.w800, color: kNeo ? C.limeBright : C.navy),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    doc.title,
+                    style: kNeo ? inter(26, w: FontWeight.w300, color: const Color(0xFF15161A), h: 1.15) : inter(20, w: FontWeight.w800, color: Colors.white),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${doc.sections.length} ${ar ? 'أقسام' : 'sections'}   ·   ${dPill(doc.at)}',
+                    style: inter(10.5, w: FontWeight.w600, color: kNeo ? const Color(0xFF5B6812) : const Color(0xFFD8E4A8)),
+                  ),
+                ]),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        for (final sec in doc.sections)
+        const SizedBox(height: 14),
+        for (int si = 0; si < doc.sections.length; si++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
             child: Pressable(
               scale: 0.98,
               haptic: false,
-              onTap: () => _edit(s, doc, sec),
+              onTap: () => _edit(s, doc, doc.sections[si]),
               child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: cardDeco(20),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                decoration: kNeo
+                    ? BoxDecoration(color: const Color(0xFF1B1B1E), borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0xFF2E2E33)))
+                    : BoxDecoration(color: const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(24)),
                 child: Directionality(
                   textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(sec.title.toUpperCase(), style: inter(11, w: FontWeight.w800, color: C.navy)),
-                    const SizedBox(height: 6),
-                    Text(sec.body, maxLines: 6, overflow: TextOverflow.ellipsis, style: inter(12.5, color: C.ink, h: 1.4)),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    kNeo
+                        ? SizedBox(width: 40, child: Text('${si + 1}'.padLeft(2, '0'), style: inter(20, w: FontWeight.w300, color: C.limeBright)))
+                        : Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: C.navy, shape: BoxShape.circle),
+                            child: Text('${si + 1}', style: inter(10.5, w: FontWeight.w800, color: Colors.white)),
+                          ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(kNeo ? doc.sections[si].title : doc.sections[si].title.toUpperCase(), style: kNeo ? inter(17, w: FontWeight.w300) : inter(11.5, w: FontWeight.w800, color: C.navy)),
+                        const SizedBox(height: 6),
+                        Text(doc.sections[si].body, maxLines: 6, overflow: TextOverflow.ellipsis, style: inter(12.5, color: kNeo ? C.ink : const Color(0xFF2F3630), h: 1.4)),
+                      ]),
+                    ),
                   ]),
                 ),
               ),

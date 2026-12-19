@@ -166,7 +166,7 @@ class SettingsPage extends StatelessWidget {
         SettingRow(
           title: 'Exchange rates',
           sub: 'Rates By Exchange Rate API · updated daily',
-          trailing: Icon(Icons.open_in_new_rounded, size: 17, color: C.navy),
+          trailing: Icon(Icons.open_in_new_rounded, size: 17, color: C.fg),
           onTap: () {
             s.refreshRates(force: true);
             launchUrl(Uri.parse('https://www.exchangerate-api.com'), mode: LaunchMode.externalApplication);

@@ -13,16 +13,60 @@ class ProjectScreen extends StatelessWidget {
   final bool isNew;
   const ProjectScreen({super.key, required this.id, this.isNew = false});
 
-  Widget _divider() => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20),
-        height: 1,
-        color: const Color(0xFF8E959B).withOpacity(0.6),
-      );
-
-  Widget _section(String t) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(21, 22, 21, 14),
-        child: Text(t, style: inter(17, color: C.ink)),
-      );
+  /// One section of the project page, drawn as its own card.
+  /// Classic: a high-opacity white card with a quiet title.
+  /// NEO: a deep card with a numbered lime chip, a light big title and a count.
+  Widget _card(String title, int no, List<Widget> kids, {int count = 0}) {
+    final head = kNeo
+        ? Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 18, 14),
+            child: Row(children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: Color(0xFFD8FF2A), shape: BoxShape.circle),
+                child: Text('0$no', style: inter(10.5, w: FontWeight.w800, color: const Color(0xFF15161A))),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: inter(23, w: FontWeight.w300))),
+              if (count > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                  decoration: BoxDecoration(border: Border.all(color: C.limeBright.withOpacity(0.55)), borderRadius: BorderRadius.circular(20)),
+                  child: Text('$count', style: inter(11, w: FontWeight.w800, color: C.limeBright)),
+                ),
+            ]),
+          )
+        : Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(21, 18, 21, 12),
+            child: Row(children: [
+              Expanded(child: Text(title, style: inter(17, color: C.ink))),
+              if (count > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(10)),
+                  child: Text('$count', style: inter(10.5, w: FontWeight.w700, color: C.limeText)),
+                ),
+            ]),
+          );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: const EdgeInsets.only(bottom: 8),
+      decoration: kNeo
+          ? BoxDecoration(
+              color: const Color(0xFF151517),
+              borderRadius: BorderRadius.circular(34),
+              border: Border.all(color: const Color(0xFF29292D), width: 1),
+            )
+          : BoxDecoration(
+              color: const Color(0xE6FFFFFF),
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [BoxShadow(color: C.sh(0x12), blurRadius: 18, offset: const Offset(0, 6))],
+            ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [head, ...kids]),
+    );
+  }
 
   Widget _xBtn(VoidCallback onTap) => GestureDetector(
         onTap: onTap,
@@ -30,8 +74,8 @@ class ProjectScreen extends StatelessWidget {
         child: Container(
           width: 22,
           height: 22,
-          decoration: BoxDecoration(color: Colors.white.withOpacity(0.75), borderRadius: BorderRadius.circular(8)),
-          child: Icon(Icons.close_rounded, size: 15, color: C.navy),
+          decoration: BoxDecoration(color: kNeo ? const Color(0xFF3A3A40) : Colors.white.withOpacity(0.75), borderRadius: BorderRadius.circular(kNeo ? 11 : 8)),
+          child: Icon(Icons.close_rounded, size: 15, color: C.fg),
         ),
       );
 
@@ -74,15 +118,15 @@ class ProjectScreen extends StatelessWidget {
                             width: 16,
                             height: 16,
                             decoration: BoxDecoration(
-                              color: t.done ? C.navy : Colors.transparent,
+                              color: t.done ? (kNeo ? C.limeBright : C.navy) : Colors.transparent,
                               borderRadius: BorderRadius.circular(5),
-                              border: Border.all(color: C.navy, width: 1.6),
+                              border: Border.all(color: kNeo ? (t.done ? C.limeBright : Colors.white54) : C.navy, width: 1.6),
                             ),
                             child: AnimatedScale(
                               scale: t.done ? 1 : 0,
                               duration: const Duration(milliseconds: 200),
                               curve: Curves.easeOutBack,
-                              child: Icon(Icons.check_rounded, size: 12, color: C.cream),
+                              child: Icon(Icons.check_rounded, size: 12, color: kNeo ? const Color(0xFF15161A) : C.cream),
                             ),
                           ),
                         ),
@@ -173,7 +217,7 @@ class ProjectScreen extends StatelessWidget {
                                   s.touch();
                                 }
                               },
-                              child: Text(p.name.toUpperCase(), style: inter(26, w: FontWeight.w800, h: 1.08, ls: -0.4)),
+                              child: Text(p.name.toUpperCase(), style: kNeo ? inter(30, w: FontWeight.w300, h: 1.1) : inter(26, w: FontWeight.w800, h: 1.08, ls: -0.4)),
                             ),
                             const SizedBox(height: 10),
                             GestureDetector(
@@ -193,8 +237,8 @@ class ProjectScreen extends StatelessWidget {
                         size: 89,
                         stroke: 13,
                         value: p.progress,
-                        track: C.navy,
-                        fill: C.lime,
+                        track: kNeo ? const Color(0xFF2E2E33) : C.navy,
+                        fill: kNeo ? C.limeBright : C.lime,
                         child: Text.rich(TextSpan(children: [
                           TextSpan(text: '${(p.progress * 100).round()}', style: inter(24, w: FontWeight.w800, color: C.ink)),
                           TextSpan(text: '%', style: inter(9, w: FontWeight.w700, color: C.ink)),
@@ -254,8 +298,7 @@ class ProjectScreen extends StatelessWidget {
                   ]),
                 ),
                 ProjectStatCards(p: p),
-                _divider(),
-                _section('TASKS'),
+                _card('TASKS', 1, [
                 for (int ti = 0; ti < p.tasks.length; ti++)
                   Reveal(
                     index: ti,
@@ -287,8 +330,8 @@ class ProjectScreen extends StatelessWidget {
                     ],
                   ]),
                 ),
-                _divider(),
-                _section('NOTES'),
+                ], count: p.tasks.length),
+                _card('NOTES', 2, [
                 if (p.notes.isEmpty)
                   GestureDetector(
                     onTap: () => _addNote(context, s, p),
@@ -296,7 +339,7 @@ class ProjectScreen extends StatelessWidget {
                       width: double.infinity,
                       margin: const EdgeInsets.symmetric(horizontal: 20),
                       padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 18, 18),
-                      decoration: BoxDecoration(color: const Color(0xD9D9D9D9), borderRadius: BorderRadius.circular(24)),
+                      decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(kNeo ? 28 : 24)),
                       child: Text('Write some notes', style: inter(13, color: C.ink.withOpacity(0.6))),
                     ),
                   ),
@@ -313,7 +356,7 @@ class ProjectScreen extends StatelessWidget {
                                   onTap: () => _editNote(context, s, p, row * 3 + j),
                                   child: Container(
                                     height: 104,
-                                    decoration: BoxDecoration(color: const Color(0xD9D9D9D9), borderRadius: BorderRadius.circular(18)),
+                                    decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(kNeo ? 24 : 18)),
                                     child: Stack(children: [
                                       Positioned.fill(
                                         child: Padding(
@@ -356,18 +399,18 @@ class ProjectScreen extends StatelessWidget {
                     child: Text('+ ADD NOTES', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
                   ),
                 ),
-                _divider(),
-                _section('FILES & LINKS'),
+                ], count: p.notes.length),
+                _card('FILES & LINKS', 3, [
                 ProjectFiles(p: p),
-                _divider(),
-                _section('INVOICE'),
+                ], count: p.links.length),
+                _card('INVOICE', 4, [
                 for (final inv in invs)
                   GestureDetector(
                     onTap: () => showInvoicePopup(context, inv.id),
                     child: Container(
                       margin: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 12),
                       padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 12, 14),
-                      decoration: BoxDecoration(color: const Color(0xD9D9D9D9), borderRadius: BorderRadius.circular(22)),
+                      decoration: BoxDecoration(color: kNeo ? const Color(0xFF2A3213) : C.soft, borderRadius: BorderRadius.circular(kNeo ? 28 : 22)),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -403,8 +446,8 @@ class ProjectScreen extends StatelessWidget {
                   ),
                 Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 0),
-                  child: Row(
-                    children: [
+                  child: ActionGrid(
+                    [
                       ActionTile(
                         label: 'ADD\nTASK',
                         icon: Icons.note_add_rounded,
@@ -413,7 +456,6 @@ class ProjectScreen extends StatelessWidget {
                           showTaskPopup(context, p.id, t.id, canOpenProject: false);
                         },
                       ),
-                      const SizedBox(width: 10),
                       ActionTile(
                         label: 'CREATE\nINVOICE',
                         icon: Icons.receipt_long_rounded,
@@ -428,11 +470,10 @@ class ProjectScreen extends StatelessWidget {
                           showInvoicePopup(context, inv.id, edit: true);
                         },
                       ),
-                      const SizedBox(width: 10),
                       ActionTile(
                         label: 'CANCEL\nPROJECT',
                         icon: Icons.close_rounded,
-                        bg: const Color(0xFFFDECEA),
+                        bg: C.dangerFill,
                         fg: C.red,
                         iconColor: C.red,
                         onTap: () async {
@@ -463,10 +504,10 @@ class ProjectScreen extends StatelessWidget {
                     child: Text('+ NEW QUOTE', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
                   ),
                 ),
-                const SizedBox(height: 18),
-                _divider(),
-                _section('DOCUMENTS'),
-                ProjectDocsRow(p: p),
+                ], count: invs.length),
+                _card('DOCUMENTS', 5, [
+                  ProjectDocsRow(p: p),
+                ]),
               ],
             ),
             Positioned.fill(

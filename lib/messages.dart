@@ -151,8 +151,8 @@ Future<void> showMessageSheet(
               child: Container(
                 margin: const EdgeInsetsDirectional.only(end: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(color: on ? C.navy : C.popupCell, borderRadius: BorderRadius.circular(14)),
-                child: Text(label, style: inter(10, w: FontWeight.w700, color: on ? Colors.white : C.popupInk)),
+                decoration: BoxDecoration(color: on ? C.selFill : C.popupCell, borderRadius: BorderRadius.circular(14)),
+                child: Text(label, style: inter(10, w: FontWeight.w700, color: on ? C.onSel : C.popupInk)),
               ),
             );
         void regen() {
@@ -184,17 +184,17 @@ Future<void> showMessageSheet(
             if (rebuild != null) const SizedBox(height: 10),
             TField(controller: c, hint: 'Message', maxLines: 9, clearOnFocus: false),
             const SizedBox(height: 12),
-            Row(children: [
+            ActionGrid([
               ActionTile(
                 label: 'WHATSAPP',
                 icon: Icons.chat_rounded,
                 bg: C.limeBright,
+                fg: kNeo ? const Color(0xFF15161A) : null,
                 onTap: () async {
                   final ok = await Msg.whatsapp(c.text, phone);
                   if (!ok && ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('WhatsApp is not installed')));
                 },
               ),
-              const SizedBox(width: 8),
               ActionTile(
                 label: 'EMAIL',
                 icon: Icons.mail_rounded,
@@ -204,9 +204,6 @@ Future<void> showMessageSheet(
                   if (!ok && ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('No email app found on this phone')));
                 },
               ),
-            ]),
-            const SizedBox(height: 8),
-            Row(children: [
               ActionTile(
                 label: 'COPY',
                 icon: Icons.copy_rounded,
@@ -216,7 +213,6 @@ Future<void> showMessageSheet(
                   ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Copied')));
                 },
               ),
-              const SizedBox(width: 8),
               ActionTile(
                 label: 'SHARE',
                 icon: Icons.ios_share_rounded,

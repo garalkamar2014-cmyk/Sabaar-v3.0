@@ -326,7 +326,7 @@ class ActionTile extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
-                    child: Text(label, textAlign: TextAlign.end, style: inter(9, w: FontWeight.w700, color: fg ?? C.ink, h: 1.2)),
+                    child: Text(label, textAlign: TextAlign.end, style: inter(9.5, w: FontWeight.w700, color: fg ?? (kNeo && bg != null ? onFill(bg!) : C.ink), h: 1.2)),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -334,17 +334,46 @@ class ActionTile extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [BoxShadow(color: C.sh(0x26), blurRadius: 4, offset: const Offset(0, 2))],
+                    color: kNeo ? (iconColor == C.red ? C.red.withOpacity(0.18) : Colors.white) : Colors.white,
+                    borderRadius: BorderRadius.circular(kNeo ? 14 : 10),
+                    boxShadow: kNeo ? null : [BoxShadow(color: C.sh(0x26), blurRadius: 4, offset: const Offset(0, 2))],
                   ),
-                  child: Icon(icon, size: 16, color: iconColor ?? C.navy),
+                  child: Icon(icon, size: 16, color: iconColor ?? const Color(0xFF15161A)),
                 ),
               ],
             ),
           ),
         ),
       );
+}
+
+/// Lays action tiles out side by side: one alone is full width, otherwise at most three per row
+/// (4 becomes 2+2, 5 becomes 3+2, 7 becomes 3+2+2).
+class ActionGrid extends StatelessWidget {
+  final List<Widget> tiles;
+  final double gap;
+  const ActionGrid(this.tiles, {super.key, this.gap = 8});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = tiles.length;
+    if (n == 0) return const SizedBox();
+    final rows = (n + 2) ~/ 3;
+    final base = n ~/ rows, extra = n % rows;
+    final out = <Widget>[];
+    int i = 0;
+    for (int r = 0; r < rows; r++) {
+      final cnt = base + (r < extra ? 1 : 0);
+      if (r > 0) out.add(SizedBox(height: gap));
+      out.add(Row(children: [
+        for (int j = 0; j < cnt; j++) ...[
+          if (j > 0) SizedBox(width: gap),
+          tiles[i++],
+        ],
+      ]));
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: out);
+  }
 }
 
 // ───────────────────────── Fields ─────────────────────────
@@ -406,7 +435,7 @@ class _TFieldState extends State<TField> {
       maxLines: widget.maxLines,
       keyboardType: widget.keyboard,
       onChanged: widget.onChanged,
-      cursorColor: C.navy,
+      cursorColor: C.fg,
       // phone numbers always read left-to-right, in both languages
       textDirection: phone ? TextDirection.ltr : null,
       textAlign: phone ? TextAlign.left : TextAlign.start,
@@ -414,17 +443,17 @@ class _TFieldState extends State<TField> {
       decoration: InputDecoration(
         hintText: _old.isNotEmpty ? _old : tr(widget.hint),
         hintTextDirection: phone ? TextDirection.ltr : null,
-        hintStyle: inter(13, color: C.navy.withOpacity(0.4)),
+        hintStyle: inter(13, color: C.fg.withOpacity(0.4)),
         isDense: true,
         filled: false,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: C.navy.withOpacity(0.35), width: 1),
+          borderSide: BorderSide(color: C.fg.withOpacity(0.35), width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: C.navy.withOpacity(0.75), width: 1.2),
+          borderSide: BorderSide(color: kNeo ? C.limeBright : C.navy.withOpacity(0.75), width: 1.2),
         ),
       ),
     );

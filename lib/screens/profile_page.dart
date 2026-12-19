@@ -48,21 +48,21 @@ class ProfilePage extends StatelessWidget {
       SettingRow(
         title: title,
         sub: has ? name : 'Upload a PDF or a document',
-        trailing: Icon(has ? Icons.swap_horiz_rounded : Icons.upload_file_rounded, size: 20, color: C.navy),
+        trailing: Icon(has ? Icons.swap_horiz_rounded : Icons.upload_file_rounded, size: 20, color: C.fg),
         onTap: () => _pickDoc(context, s, cv),
       ),
       if (has)
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-          child: Row(children: [
+          child: ActionGrid([
             ActionTile(label: 'SEND', icon: Icons.send_rounded, bg: C.limeBright, onTap: () => DocsService.share([path], subject: subject, text: text)),
-            const SizedBox(width: 8),
             ActionTile(label: 'SHARE', icon: Icons.ios_share_rounded, bg: C.tealSoft, onTap: () => DocsService.share([path])),
-            const SizedBox(width: 8),
             ActionTile(
               label: 'REMOVE',
               icon: Icons.delete_outline_rounded,
-              bg: const Color(0xFFF6D6D2),
+              bg: C.dangerFill,
+              fg: C.red,
+              iconColor: C.red,
               onTap: () {
                 DocsService.remove(path);
                 if (cv) {
@@ -114,7 +114,7 @@ class ProfilePage extends StatelessWidget {
     return SettingRow(
       title: label,
       sub: value.isEmpty ? 'Tap to add' : (kb == TextInputType.phone ? ltr(value) : value),
-      trailing: Icon(Icons.edit_rounded, size: 17, color: C.navy),
+      trailing: Icon(Icons.edit_rounded, size: 17, color: C.fg),
       onTap: () => _edit(context, s, title, value, set, kb: kb),
     );
   }
@@ -192,7 +192,7 @@ class ProfilePage extends StatelessWidget {
           title: 'Logo',
           sub: p.logo.isEmpty ? 'Shown at the top of your invoices' : 'Tap to change',
           trailing: p.logoBytes == null
-              ? Icon(Icons.image_rounded, size: 18, color: C.navy)
+              ? Icon(Icons.image_rounded, size: 18, color: C.fg)
               : SizedBox(width: 44, height: 28, child: undark(Image.memory(p.logoBytes!, fit: BoxFit.contain))),
           onTap: () => _pickLogo(context, s),
         ),
@@ -208,7 +208,7 @@ class ProfilePage extends StatelessWidget {
         SettingRow(
           title: 'Payment details',
           sub: p.payInfo.isEmpty ? 'Bank account, IBAN, wallet ... (shown on invoices)' : p.payInfo.replaceAll('\n', '  ·  '),
-          trailing: Icon(Icons.edit_rounded, size: 17, color: C.navy),
+          trailing: Icon(Icons.edit_rounded, size: 17, color: C.fg),
           onTap: () async {
             final r = await promptText(context, title: 'PAYMENT DETAILS', initial: p.payInfo, hint: 'Bank, account number, IBAN ...', maxLines: 5);
             if (r == null) return;
@@ -226,7 +226,7 @@ class ProfilePage extends StatelessWidget {
         SettingRow(
           title: 'Default notes',
           sub: p.terms.isEmpty ? 'Terms or a thank-you line for new invoices' : p.terms.replaceAll('\n', '  ·  '),
-          trailing: Icon(Icons.edit_rounded, size: 17, color: C.navy),
+          trailing: Icon(Icons.edit_rounded, size: 17, color: C.fg),
           onTap: () async {
             final r = await promptText(context, title: 'DEFAULT NOTES', initial: p.terms, hint: 'Payment terms, thank you ...', maxLines: 5);
             if (r == null) return;

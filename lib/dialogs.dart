@@ -75,10 +75,10 @@ class PBtn extends StatelessWidget {
           height: 42,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: danger ? C.red : (primary ? C.navy : C.popupCell),
-            borderRadius: BorderRadius.circular(17),
+            color: danger ? C.red : (primary ? C.selFill : C.popupCell),
+            borderRadius: BorderRadius.circular(kNeo ? 21 : 17),
           ),
-          child: Text(text, style: inter(11, w: FontWeight.w700, color: (primary || danger) ? Colors.white : C.popupInk)),
+          child: Text(text, style: inter(11, w: FontWeight.w700, color: danger ? Colors.white : (primary ? C.onSel : C.popupInk))),
         ),
       );
 }
@@ -183,7 +183,7 @@ Future<bool> confirmPopup(BuildContext context, String title, String yes, {Strin
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: C.dangerFill, borderRadius: BorderRadius.circular(12)),
             child: const Icon(Icons.warning_amber_rounded, color: C.red, size: 20),
           ),
           const SizedBox(width: 10),
@@ -194,7 +194,7 @@ Future<bool> confirmPopup(BuildContext context, String title, String yes, {Strin
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: C.dangerFill, borderRadius: BorderRadius.circular(14)),
             child: Text(warn, style: inter(12, color: const Color(0xFF9B2C26), h: 1.35)),
           ),
         ],
@@ -358,7 +358,7 @@ Future<void> showThemePicker(BuildContext context) {
               decoration: BoxDecoration(
                 color: C.popupCell,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: s.themeIdx == i ? C.navy : Colors.transparent, width: 1.5),
+                border: Border.all(color: s.themeIdx == i ? C.fg : Colors.transparent, width: 1.5),
               ),
               child: Row(children: [
                 Expanded(child: Text(kPalettes[i].name, style: inter(12, w: FontWeight.w700, color: C.popupInk))),
@@ -753,7 +753,7 @@ class _TaskPanelState extends State<_TaskPanel> {
           ),
         ]),
         const SizedBox(height: 18),
-        Row(children: [
+        ActionGrid([
           ActionTile(
             label: 'VIEW\nPROJECT',
             icon: Icons.fact_check_rounded,
@@ -765,7 +765,6 @@ class _TaskPanelState extends State<_TaskPanel> {
               }
             },
           ),
-          const SizedBox(width: 8),
           ActionTile(
             label: 'RESCHEDULE\nTASK',
             icon: Icons.event_repeat_rounded,
@@ -778,7 +777,6 @@ class _TaskPanelState extends State<_TaskPanel> {
               }
             },
           ),
-          const SizedBox(width: 8),
           ActionTile(
             label: t.done ? 'MARK AS\nPENDING' : 'MARK AS\nDONE',
             icon: Icons.check_rounded,
@@ -788,13 +786,10 @@ class _TaskPanelState extends State<_TaskPanel> {
               Navigator.pop(context);
             },
           ),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
           ActionTile(
             label: 'DELETE\nTASK',
             icon: Icons.delete_outline_rounded,
-            bg: const Color(0xFFFDECEA),
+            bg: C.dangerFill,
             fg: C.red,
             iconColor: C.red,
             onTap: () async {
@@ -1189,56 +1184,7 @@ class _InvoicePanelState extends State<_InvoicePanel> {
           ]),
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          ActionTile(
-            label: inv.quote ? 'SEND\nQUOTE' : 'SEND\nINVOICE',
-            icon: Icons.send_rounded,
-            bg: C.popupCell,
-            onTap: () => _sendByEmail(context, s, inv, p),
-          ),
-          const SizedBox(width: 8),
-          ActionTile(
-            label: 'DOWNLOAD\nAS PDF',
-            icon: Icons.download_rounded,
-            bg: C.popupCell,
-            onTap: () => PdfService.share(inv, p, s.profile),
-          ),
-          const SizedBox(width: 8),
-          if (inv.quote)
-            ActionTile(
-              label: 'MAKE AN\nINVOICE',
-              icon: Icons.receipt_long_rounded,
-              bg: C.limeBright,
-              onTap: () async {
-                final ok = await confirmPopup(context, 'Turn this quote into an invoice?', 'CREATE INVOICE',
-                    warn: 'It gets the next invoice number and a new due date. Its tasks are marked as invoiced.');
-                if (ok && context.mounted) {
-                  s.convertQuote(inv);
-                  setState(() {});
-                }
-              },
-            )
-          else
-            ActionTile(
-              label: 'RECORD\nPAYMENT',
-              icon: Icons.add_card_rounded,
-              bg: C.popupCell,
-              onTap: () => _recordPayment(context, s, inv),
-            ),
-        ]),
-        if (!inv.quote && !inv.paid) ...[
-          const SizedBox(height: 8),
-          Row(children: [
-            ActionTile(
-              label: 'REMIND\nCLIENT',
-              icon: Icons.notifications_active_rounded,
-              bg: C.popupCell,
-              onTap: () => showRemindDialog(context, inv),
-            ),
-          ]),
-        ],
         if (inv.quote) ...[
-          const SizedBox(height: 8),
           Row(children: [
             Expanded(
               child: _AttachChip(
@@ -1274,24 +1220,62 @@ class _InvoicePanelState extends State<_InvoicePanel> {
               ),
             ),
           ]),
-        ],
-        if (!inv.quote) ...[
           const SizedBox(height: 8),
-          Row(children: [
+        ],
+        ActionGrid([
+          ActionTile(
+            label: inv.quote ? 'SEND\nQUOTE' : 'SEND\nINVOICE',
+            icon: Icons.send_rounded,
+            bg: C.popupCell,
+            onTap: () => _sendByEmail(context, s, inv, p),
+          ),
+          ActionTile(
+            label: 'DOWNLOAD\nAS PDF',
+            icon: Icons.download_rounded,
+            bg: C.popupCell,
+            onTap: () => PdfService.share(inv, p, s.profile),
+          ),
+          if (inv.quote)
+            ActionTile(
+              label: 'MAKE AN\nINVOICE',
+              icon: Icons.receipt_long_rounded,
+              bg: C.limeBright,
+              iconColor: C.navy,
+              fg: kNeo ? const Color(0xFF15161A) : null,
+              onTap: () async {
+                final ok = await confirmPopup(context, 'Turn this quote into an invoice?', 'CREATE INVOICE',
+                    warn: 'It gets the next invoice number and a new due date. Its tasks are marked as invoiced.');
+                if (ok && context.mounted) {
+                  s.convertQuote(inv);
+                  setState(() {});
+                }
+              },
+            )
+          else
+            ActionTile(
+              label: 'RECORD\nPAYMENT',
+              icon: Icons.add_card_rounded,
+              bg: C.popupCell,
+              onTap: () => _recordPayment(context, s, inv),
+            ),
+          if (!inv.quote && !inv.paid)
+            ActionTile(
+              label: 'REMIND\nCLIENT',
+              icon: Icons.notifications_active_rounded,
+              bg: C.popupCell,
+              onTap: () => showRemindDialog(context, inv),
+            ),
+          if (!inv.quote)
             ActionTile(
               label: inv.paid ? 'MARK AS\nUNPAID' : 'MARK AS\nPAID',
               icon: Icons.account_balance_wallet_rounded,
               bg: C.popupCell,
               onTap: () => s.setPaid(inv, !inv.paid),
             ),
-          ]),
-        ],
-        const SizedBox(height: 8),
-        Row(children: [
           ActionTile(
             label: inv.quote ? 'DELETE\nQUOTE' : 'DELETE\nINVOICE',
             icon: Icons.delete_outline_rounded,
-            bg: const Color(0xFFFDECEA),
+            bg: C.dangerFill,
             fg: C.red,
             iconColor: C.red,
             onTap: () async {
@@ -1657,16 +1641,17 @@ class _TaskTimerBoxState extends State<TaskTimerBox> {
     final t = widget.task;
     final ms = t.elapsedMs;
     final price = p.hrRate * ms / 3600000;
+    final tc = t.running ? (kNeo ? const Color(0xFF15161A) : C.navy) : C.popupInk;
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 12, 12),
       decoration: BoxDecoration(color: t.running ? C.limeBright : C.popupCell, borderRadius: BorderRadius.circular(20)),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.running ? 'COUNTING TIME' : 'TIME SPENT', style: inter(9, w: FontWeight.w700, color: C.navy)),
+            Text(t.running ? 'COUNTING TIME' : 'TIME SPENT', style: inter(9, w: FontWeight.w700, color: tc)),
             const SizedBox(height: 2),
-            Directionality(textDirection: TextDirection.ltr, child: Text(fmtClock(ms), style: inter(26, w: FontWeight.w300, color: C.navy))),
-            if (p.hrRate > 0) Text('≈ ${money(price)} ${p.hrCurrency}', style: inter(10.5, w: FontWeight.w600, color: C.navy)),
+            Directionality(textDirection: TextDirection.ltr, child: Text(fmtClock(ms), style: inter(26, w: FontWeight.w300, color: tc))),
+            if (p.hrRate > 0) Text('≈ ${money(price)} ${p.hrCurrency}', style: inter(10.5, w: FontWeight.w600, color: tc)),
           ]),
         ),
         GestureDetector(
@@ -1681,7 +1666,7 @@ class _TaskTimerBoxState extends State<TaskTimerBox> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
             decoration: BoxDecoration(color: t.running ? C.navy : C.teal, borderRadius: BorderRadius.circular(16)),
-            child: Text(t.running ? 'FINISH' : (ms > 0 ? 'RESUME' : 'START'), style: inter(11, w: FontWeight.w800, color: t.running ? Colors.white : C.navy)),
+            child: Text(t.running ? 'FINISH' : (ms > 0 ? 'RESUME' : 'START'), style: inter(11, w: FontWeight.w800, color: (t.running || kNeo) ? Colors.white : C.navy)),
           ),
         ),
       ]),
@@ -1705,12 +1690,12 @@ class _AttachChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: on ? C.limeBright : C.popupCell,
             borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: on ? C.navy : Colors.transparent, width: 1.4),
+            border: Border.all(color: on ? (kNeo ? C.limeBright : C.navy) : Colors.transparent, width: 1.4),
           ),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(on ? Icons.check_circle_rounded : Icons.attach_file_rounded, size: 16, color: available ? C.popupInk : C.muted),
+            Icon(on ? Icons.check_circle_rounded : Icons.attach_file_rounded, size: 16, color: available ? (on && kNeo ? const Color(0xFF15161A) : C.popupInk) : C.muted),
             const SizedBox(width: 6),
-            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(10, w: FontWeight.w800, color: available ? C.popupInk : C.muted))),
+            Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(10, w: FontWeight.w800, color: available ? (on && kNeo ? const Color(0xFF15161A) : C.popupInk) : C.muted))),
           ]),
         ),
       );

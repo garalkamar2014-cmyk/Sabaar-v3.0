@@ -127,8 +127,8 @@ Future<void> showExpenseForm(BuildContext context, {Expense? edit, String projec
             onTap: f,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(color: on ? C.navy : C.popupCell, borderRadius: BorderRadius.circular(13)),
-              child: Text(t, style: inter(9.5, w: FontWeight.w700, color: on ? Colors.white : C.popupInk)),
+              decoration: BoxDecoration(color: on ? C.selFill : C.popupCell, borderRadius: BorderRadius.circular(13)),
+              child: Text(t, style: inter(9.5, w: FontWeight.w700, color: on ? C.onSel : C.popupInk)),
             ),
           );
       final p = pid.isEmpty ? null : s.project(pid);

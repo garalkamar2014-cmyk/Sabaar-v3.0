@@ -25,7 +25,7 @@ class SubPage extends StatelessWidget {
               leading: SquareBtn(
                 bg: C.cream,
                 onTap: () => Navigator.of(context).maybePop(),
-                child: Icon(Icons.arrow_back_rounded, size: 20, color: C.navy),
+                child: Icon(Icons.arrow_back_rounded, size: 20, color: kNeo ? const Color(0xFF15161A) : C.navy),
               ),
               actions: actions,
             ),
@@ -101,8 +101,8 @@ class MiniSwitch extends StatelessWidget {
         height: 26,
         padding: const EdgeInsets.all(3),
         alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-        decoration: BoxDecoration(color: value ? C.teal : const Color(0xFFC9CDD2), borderRadius: BorderRadius.circular(14)),
-        child: Container(width: 20, height: 20, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+        decoration: BoxDecoration(color: kNeo ? (value ? C.limeBright : const Color(0xFF3A3A40)) : (value ? C.teal : const Color(0xFFC9CDD2)), borderRadius: BorderRadius.circular(14)),
+        child: Container(width: 20, height: 20, decoration: BoxDecoration(color: kNeo && value ? const Color(0xFF15161A) : Colors.white, shape: BoxShape.circle)),
       ),
     );
   }

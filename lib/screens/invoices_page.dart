@@ -54,7 +54,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
               onSel: (i) => setState(() => tab = i),
               tabs: [
                 TabSpec('UNPAID', 'INVOICES', lists[0].length, C.teal, C.ink),
-                TabSpec('PAID', 'INVOICES', lists[1].length, C.navy, Colors.white),
+                TabSpec('PAID', 'INVOICES', lists[1].length, kNeo ? const Color(0xFF2E2E33) : C.navy, Colors.white),
                 TabSpec('OPEN', 'QUOTES', lists[2].length, C.limeBright, C.ink),
               ],
             ),

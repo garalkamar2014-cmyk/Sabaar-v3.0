@@ -75,7 +75,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
               padding: const EdgeInsets.all(14),
               decoration: cardDeco(20),
               child: Row(children: [
-                Icon(Icons.lightbulb_rounded, size: 18, color: C.navy),
+                Icon(Icons.lightbulb_rounded, size: 18, color: C.fg),
                 const SizedBox(width: 10),
                 Expanded(child: Text(n.text, style: inter(12, color: C.ink, h: 1.3))),
               ]),
@@ -108,7 +108,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Row(children: [
-                      Icon(Icons.radio_button_unchecked_rounded, size: 14, color: e.$2.prio == Prio.urgent ? C.red : C.navy),
+                      Icon(Icons.radio_button_unchecked_rounded, size: 14, color: e.$2.prio == Prio.urgent ? C.red : C.fg),
                       const SizedBox(width: 8),
                       Expanded(child: Text('${e.$2.name}  ·  ${e.$1.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(12.5, color: C.ink))),
                     ]),
@@ -117,7 +117,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Row(children: [
-                      Icon(Icons.receipt_long_rounded, size: 14, color: C.navy),
+                      Icon(Icons.receipt_long_rounded, size: 14, color: C.fg),
                       const SizedBox(width: 8),
                       Expanded(child: Text('Invoice ${inv.code} due  ·  ${money(inv.balance)} ${inv.cur}', style: inter(12.5, color: C.ink))),
                     ]),
@@ -126,7 +126,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Row(children: [
-                      Icon(Icons.flag_rounded, size: 14, color: C.navy),
+                      Icon(Icons.flag_rounded, size: 14, color: C.fg),
                       const SizedBox(width: 8),
                       Expanded(child: Text('Project deadline  ·  ${p.name}', style: inter(12.5, w: FontWeight.w700, color: C.ink))),
                     ]),

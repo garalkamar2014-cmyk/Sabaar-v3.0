@@ -54,7 +54,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
               tabs: [
                 TabSpec('ACTIVE', 'PROJECTS', lists[0].length, C.teal, C.ink),
                 TabSpec('ON HOLD', 'PROJECTS', lists[1].length, const Color(0xFF9CCB3B), C.ink),
-                TabSpec('COMPLETED', 'PROJECTS', lists[2].length, C.navy, Colors.white),
+                TabSpec('COMPLETED', 'PROJECTS', lists[2].length, kNeo ? const Color(0xFF2E2E33) : C.navy, Colors.white),
               ],
             ),
           ),

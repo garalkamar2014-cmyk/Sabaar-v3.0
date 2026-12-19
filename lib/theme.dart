@@ -131,6 +131,15 @@ class C {
   static Color get popup => kNeo ? const Color(0xFF1E1E21) : const Color(0xFFFFFFFF);
   static Color get popupCell => kNeo ? const Color(0xFF2C2C30) : const Color(0xFFF0F1F2);
   static Color get popupInk => kNeo ? const Color(0xFFF2F2F0) : const Color(0xFF2F3630);
+  /// text and icons that sit directly on a page or card (light in NEO, navy in classic)
+  static Color get fg => kNeo ? const Color(0xFFF2F2F0) : p.navy;
+  /// soft fill for note boxes, fields and inner cards
+  static Color get soft => kNeo ? const Color(0xFF2A2A2E) : const Color(0xD9D9D9D9);
+  /// tinted fill for destructive buttons
+  static Color get dangerFill => kNeo ? const Color(0xFF3B2022) : const Color(0xFFFDECEA);
+  /// selected chip fill and the text on it
+  static Color get selFill => kNeo ? const Color(0xFFD8FF2A) : p.navy;
+  static Color get onSel => kNeo ? const Color(0xFF15161A) : Colors.white;
   static const red = Color(0xFFE5534B);
   static const amber = Color(0xFFF2C14E);
   static const dark = Color(0xFF2B2B2B);
@@ -177,7 +186,7 @@ TextStyle inter(
       fontFamily: kLang == 'ar' ? 'BalooBhaijaan2' : 'Inter',
       fontSize: size,
       fontWeight: w,
-      color: color ?? C.navy,
+      color: color ?? C.fg,
       // letter spacing would break the joined Arabic letters
       letterSpacing: kLang == 'ar' ? null : ls,
       height: kLang == 'ar' ? (h ?? 1.25) : h,
