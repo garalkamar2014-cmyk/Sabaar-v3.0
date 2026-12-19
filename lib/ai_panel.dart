@@ -19,6 +19,7 @@ import 'l10n.dart';
 import 'models.dart';
 import 'screens/project_screen.dart';
 import 'bot_head.dart';
+import 'neo_bot.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -281,7 +282,13 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
   }
 
   // ---------------------------------------------------------------- pieces
-  Widget _glass({required Widget child, double radius = 28, EdgeInsetsGeometry? padding, double fill = 0.10}) => ClipRRect(
+  Widget _glass({required Widget child, double radius = 28, EdgeInsetsGeometry? padding, double fill = 0.10}) => kNeo
+      ? Container(
+          padding: padding,
+          decoration: BoxDecoration(color: const Color(0xFF1F1F23), borderRadius: BorderRadius.circular(radius)),
+          child: child,
+        )
+      : ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
@@ -307,7 +314,23 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
     return 0;
   }
 
-  Widget _orb(double size) => GestureDetector(
+  final AlwaysStoppedAnimation<double> _here = const AlwaysStoppedAnimation(1);
+
+  Widget _orb(double size) => kNeo
+      ? GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => bot.play(BotAction.giggle),
+          onLongPress: () => bot.play(BotAction.wink),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Stack(alignment: Alignment.center, children: [
+              Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BlobPainter(this, _frame)))),
+              NeoBotHead(size: size * 0.84, presence: _here, mood: _botMood, controller: bot, talkOf: _talk),
+            ]),
+          ),
+        )
+      : GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => bot.play(BotAction.giggle),
         onLongPress: () => bot.play(BotAction.dance),
@@ -341,7 +364,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
     return _glass(
       radius: 32,
       fill: 0.13,
-      padding: const EdgeInsetsDirectional.fromSTEB(22, 6, 8, 6),
+      padding: EdgeInsetsDirectional.fromSTEB(22, kNeo ? 8 : 6, kNeo ? 8 : 8, kNeo ? 8 : 6),
       child: Row(children: [
         Expanded(
           child: active || transcribing
@@ -378,8 +401,8 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
               width: 46,
               height: 46,
               margin: const EdgeInsets.symmetric(horizontal: 2),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: active ? C.red : Colors.transparent),
-              child: Icon(active ? Icons.stop_rounded : Icons.graphic_eq_rounded, size: 24, color: Colors.white),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: active ? (kNeo ? const Color(0xFFFF8A7A) : C.red) : (kNeo ? const Color(0xFFD8FF2A) : Colors.transparent)),
+              child: Icon(active ? Icons.stop_rounded : Icons.graphic_eq_rounded, size: 24, color: kNeo ? const Color(0xFF15161A) : Colors.white),
             ),
           ),
         if (hasText && !active && !transcribing)
@@ -536,6 +559,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         child: _orb(kb ? 170 : 290),
       ),
       const SizedBox(height: 2),
+      if (kNeo) const SizedBox(height: 10),
       Text('SABAAR JR. · PERSONAL ASSISTANT', style: inter(10, w: FontWeight.w800, color: C.limeBright.withOpacity(0.9))),
       const SizedBox(height: 6),
       Text(first.isEmpty ? 'Hello' : 'Hello $first', style: inter(15, w: FontWeight.w400, color: Colors.white.withOpacity(0.6))),
@@ -545,7 +569,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
         child: Text(
           busy ? 'Thinking ...' : 'How can I help you today?',
           textAlign: TextAlign.center,
-          style: inter(busy ? 26 : 31, w: FontWeight.w500, color: Colors.white, h: 1.15),
+          style: kNeo ? inter(busy ? 34 : 40, w: FontWeight.w300, color: Colors.white, h: 1.08) : inter(busy ? 26 : 31, w: FontWeight.w500, color: Colors.white, h: 1.15),
         ),
       ),
       if (!kb) ...[
@@ -567,7 +591,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
     final s = context.watch<AppState>();
     final p = plan;
     final kb = MediaQuery.of(context).viewInsets.bottom > 0;
-    final dark = Color.lerp(C.navy, Colors.black, 0.82)!;
+    final dark = kNeo ? const Color(0xFF0D0D0F) : Color.lerp(C.navy, Colors.black, 0.82)!;
     final hasKey = s.groqKey.trim().isNotEmpty;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
@@ -583,7 +607,9 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     stops: const [0, 0.5, 0.82, 1],
-                    colors: [dark, dark, Color.lerp(dark, C.teal, 0.45)!, Color.lerp(C.teal, C.limeBright, 0.25)!.withOpacity(0.95)],
+                    colors: kNeo
+                        ? [dark, dark, dark, const Color(0xFF14160C)]
+                        : [dark, dark, Color.lerp(dark, C.teal, 0.45)!, Color.lerp(C.teal, C.limeBright, 0.25)!.withOpacity(0.95)],
                   ),
                 ),
               ),
@@ -595,7 +621,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
                     gradient: RadialGradient(
                       center: const Alignment(0, -0.62),
                       radius: 0.85,
-                      colors: [C.teal.withOpacity(0.22), Colors.transparent],
+                      colors: [(kNeo ? const Color(0xFF3D63FF) : C.teal).withOpacity(kNeo ? 0.16 : 0.22), Colors.transparent],
                     ),
                   ),
                 ),
@@ -683,6 +709,51 @@ class _BarsPainter extends CustomPainter {
       final half = math.max(w / 2, size.height * 0.5 * h);
       canvas.drawLine(Offset(x, size.height / 2 - half), Offset(x, size.height / 2 + half), paint);
     }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+
+/// Neo assistant backdrop: a soft living blob (lime and blue) that swells with the voice.
+class _BlobPainter extends CustomPainter {
+  final _AiPageState s;
+  _BlobPainter(this.s, Listenable repaint) : super(repaint: repaint);
+
+  Path _blob(Offset c, double r, double t, double lv, double seed) {
+    final path = Path();
+    const n = 72;
+    for (int i = 0; i <= n; i++) {
+      final a = i / n * math.pi * 2;
+      final k = 1 + (0.07 + 0.08 * lv) * math.sin(3 * a + t * 0.9 + seed) + (0.05 + 0.06 * lv) * math.sin(5 * a - t * 1.25 + seed * 2) + 0.03 * math.sin(2 * a + t * 0.6 - seed);
+      final x = c.dx + math.cos(a) * r * k;
+      final y = c.dy + math.sin(a) * r * k;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    return path..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final lv = s.level.clamp(0.0, 1.0).toDouble();
+    final busy = s.busy || s.transcribing;
+    final t = s.t * (busy ? 1.8 : 1);
+    final r = size.width * (0.40 + 0.04 * lv);
+    final blue = _blob(c + Offset(size.width * 0.03, size.width * 0.02), r * 1.02, t, lv, 1.7);
+    final lime = _blob(c - Offset(size.width * 0.03, size.width * 0.01), r * 0.96, t * 1.1, lv, 0);
+    canvas.drawPath(blue, Paint()..color = const Color(0xFF3D63FF).withOpacity(0.55)..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.07));
+    canvas.drawPath(
+      lime,
+      Paint()
+        ..shader = RadialGradient(colors: [const Color(0xFFD8FF2A).withOpacity(0.50), const Color(0xFFD8FF2A).withOpacity(0.10)], stops: const [0.4, 1]).createShader(Rect.fromCircle(center: c, radius: r * 1.2))
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.05),
+    );
   }
 
   @override
