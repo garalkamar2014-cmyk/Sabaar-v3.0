@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../dialogs.dart';
@@ -9,6 +10,7 @@ import '../widgets.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
 import '../docs_service.dart';
+import 'signature_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -205,6 +207,20 @@ class ProfilePage extends StatelessWidget {
               s.touch();
             },
           ),
+        SettingRow(
+          title: 'Signature',
+          sub: p.sig.isEmpty ? 'Draw it once, shown on contracts and proposals' : 'Tap to draw it again',
+          trailing: p.sigBytes == null
+              ? Icon(Icons.draw_rounded, size: 19, color: C.fg)
+              : Container(
+                  width: 58,
+                  height: 32,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                  child: Image.memory(p.sigBytes!, fit: BoxFit.contain),
+                ),
+          onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const SignaturePage())),
+        ),
         SettingRow(
           title: 'Payment details',
           sub: p.payInfo.isEmpty ? 'Bank account, IBAN, wallet ... (shown on invoices)' : p.payInfo.replaceAll('\n', '  ·  '),

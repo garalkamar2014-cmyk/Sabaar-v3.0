@@ -99,9 +99,9 @@ class _SpaceCard extends StatelessWidget {
       child: Container(
         height: 106,
         padding: const EdgeInsets.all(13),
-        decoration: cardDeco(33).copyWith(
-          border: current ? Border.all(color: C.navy.withOpacity(0.35), width: 1.5) : null,
-        ),
+        decoration: kNeo
+            ? (current ? invoiceDeco(33) : cardDeco(33))
+            : cardDeco(33).copyWith(border: current ? Border.all(color: C.navy.withOpacity(0.35), width: 1.5) : null),
         child: Row(
           children: [
             Container(

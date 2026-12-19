@@ -252,11 +252,11 @@ class InvChip extends StatelessWidget {
                   child: Container(
                     height: 30,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Color.alphaBlend(C.lime.withOpacity(0.55), Colors.white), borderRadius: BorderRadius.circular(11)),
+                    decoration: BoxDecoration(color: kNeo ? C.limeBright : Color.alphaBlend(C.lime.withOpacity(0.55), Colors.white), borderRadius: BorderRadius.circular(kNeo ? 15 : 11)),
                     child: FittedBox(
                       child: Text.rich(TextSpan(children: [
-                        TextSpan(text: money(inv.partial ? inv.balance : inv.total), style: inter(18, w: FontWeight.w500, color: C.ink)),
-                        TextSpan(text: ' ${inv.cur}', style: inter(9, color: C.ink)),
+                        TextSpan(text: money(inv.partial ? inv.balance : inv.total), style: inter(18, w: FontWeight.w500, color: kNeo ? const Color(0xFF15161A) : C.ink)),
+                        TextSpan(text: ' ${inv.cur}', style: inter(9, color: kNeo ? const Color(0xFF15161A) : C.ink)),
                       ])),
                     ),
                   ),
@@ -265,8 +265,8 @@ class InvChip extends StatelessWidget {
                 Container(
                   width: 30,
                   height: 30,
-                  decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(11)),
-                  child: Icon(Icons.receipt_rounded, size: 17, color: C.cream),
+                  decoration: BoxDecoration(color: kNeo ? const Color(0xFF15161A) : C.navy, borderRadius: BorderRadius.circular(kNeo ? 15 : 11)),
+                  child: Icon(Icons.receipt_rounded, size: 17, color: kNeo ? Colors.white : C.cream),
                 ),
               ],
             ),

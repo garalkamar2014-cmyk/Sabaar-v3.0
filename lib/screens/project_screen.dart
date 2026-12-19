@@ -33,7 +33,7 @@ class ProjectScreen extends StatelessWidget {
               if (count > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                  decoration: BoxDecoration(border: Border.all(color: C.limeBright.withOpacity(0.55)), borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: C.limeBright.withOpacity(0.16), borderRadius: BorderRadius.circular(20)),
                   child: Text('$count', style: inter(11, w: FontWeight.w800, color: C.limeBright)),
                 ),
             ]),
@@ -57,7 +57,6 @@ class ProjectScreen extends StatelessWidget {
           ? BoxDecoration(
               color: const Color(0xFF151517),
               borderRadius: BorderRadius.circular(34),
-              border: Border.all(color: const Color(0xFF29292D), width: 1),
             )
           : BoxDecoration(
               color: const Color(0xE6FFFFFF),

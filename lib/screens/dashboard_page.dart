@@ -157,11 +157,11 @@ class DashboardPage extends StatelessWidget {
         child: Container(
           margin: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 14),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(22)),
+          decoration: BoxDecoration(color: kNeo ? C.dangerFill : C.navy, borderRadius: BorderRadius.circular(kNeo ? 28 : 22)),
           child: Row(children: [
-            Icon(Icons.notifications_active_rounded, size: 18, color: C.limeText),
+            Icon(Icons.notifications_active_rounded, size: 18, color: kNeo ? const Color(0xFFFF8A7A) : C.limeText),
             const SizedBox(width: 10),
-            Expanded(child: Text(parts.map(tr).join('  ·  '), style: inter(11, w: FontWeight.w700, color: C.limeText))),
+            Expanded(child: Text(parts.map(tr).join('  ·  '), style: inter(11, w: FontWeight.w700, color: kNeo ? const Color(0xFFFF8A7A) : C.limeText))),
           ]),
         ),
       ));

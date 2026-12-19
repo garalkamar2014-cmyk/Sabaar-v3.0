@@ -256,7 +256,7 @@ class _DocEditorPageState extends State<DocEditorPage> {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                 decoration: kNeo
-                    ? BoxDecoration(color: const Color(0xFF1B1B1E), borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0xFF2E2E33)))
+                    ? BoxDecoration(color: const Color(0xFF1B1B1E), borderRadius: BorderRadius.circular(28))
                     : BoxDecoration(color: const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(24)),
                 child: Directionality(
                   textDirection: ar ? TextDirection.rtl : TextDirection.ltr,

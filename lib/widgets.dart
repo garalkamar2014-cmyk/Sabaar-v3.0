@@ -189,7 +189,7 @@ class Glass extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: [Color(0x99FFFFFF), Color(0x40FFFFFF)],
               ),
-              border: Border.all(color: const Color(0xB3FFFFFF), width: 1),
+              border: kNeo ? null : Border.all(color: const Color(0xB3FFFFFF), width: 1),
             ),
             child: child,
           ),

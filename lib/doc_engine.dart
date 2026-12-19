@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'dart:ui' show Canvas, Color, Offset, Paint, PaintingStyle, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
+import 'dart:ui' show BlendMode, Canvas, Color, ColorFilter, FilterQuality, Offset, Paint, PaintingStyle, RRect, Radius, Rect, TextAlign, TextDirection, TextLeadingDistribution;
 import 'package:flutter/painting.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -181,6 +181,30 @@ class DocPdf {
     // x of a box that starts at [left] inside a row of width [rowW]: mirrored for Arabic
     double bx(double left, double boxW, double rowW) => ar ? rowW - left - boxW : left;
 
+    // the designer's drawn signature, if any
+    ui.Image? sigImg;
+    final sigBytes = me.sigBytes;
+    if (sigBytes != null) {
+      try {
+        final codec = await ui.instantiateImageCodec(sigBytes);
+        sigImg = (await codec.getNextFrame()).image;
+      } catch (_) {}
+    }
+    final sigI = sigImg;
+    void drawSig(Canvas cv, double x, double bottom, double maxW, double maxH, bool right) {
+      if (sigI == null) return;
+      final r = sigI.width / sigI.height;
+      var dw = maxW, dh = dw / r;
+      if (dh > maxH) {
+        dh = maxH;
+        dw = dh * r;
+      }
+      final dx = right ? x + maxW - dw : x;
+      final paint = Paint()..filterQuality = FilterQuality.high;
+      if (neo) paint.colorFilter = ColorFilter.mode(st.accent, BlendMode.srcIn);
+      cv.drawImageRect(sigI, Rect.fromLTWH(0, 0, sigI.width.toDouble(), sigI.height.toDouble()), Rect.fromLTWH(dx, bottom - dh, dw, dh), paint);
+    }
+
     final blocks = <_Blk>[];
     void gap(double g) => blocks.add(_Blk(g, (c, y) {}));
 
@@ -323,12 +347,6 @@ class DocPdf {
         final cardH = pad + (first ? headH + 10 : 0) + bodyH + pad - 5;
         blocks.add(_Blk(cardH + 10, (cv, y) {
           cv.drawRRect(rr(0, y, cw, cardH, neo ? 28 : 22), Paint()..color = st.card);
-          if (neo) {
-            cv.drawRRect(rr(0, y, cw, cardH, 28), Paint()
-              ..color = st.line
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1);
-          }
           var yy = y + pad;
           if (first && titleT != null) {
             if (neo) {
@@ -385,6 +403,19 @@ class DocPdf {
       gap(10);
     }
 
+    // ───────── closing signature of a proposal
+    if (isProposal && sigI != null) {
+      gap(8);
+      final nm = tp(me.name, 11, w: FontWeight.w700, c: st.ink, width: 220);
+      blocks.add(_Blk(96 + nm.height, (cv, y) {
+        drawSig(cv, ar ? cw - 180 : 0, y + 70, 180, 60, ar);
+        cv.drawLine(Offset(ar ? cw - 220 : 0, y + 76), Offset(ar ? cw : 220, y + 76), Paint()
+          ..color = neo ? st.accent : st.accentInk
+          ..strokeWidth = 0.9);
+        nm.paint(cv, Offset(ar ? cw - 220 : 0, y + 82));
+      }));
+    }
+
     // ───────── signatures of a contract
     if (d.kind == 'contract') {
       gap(8);
@@ -400,17 +431,12 @@ class DocPdf {
         for (int i = 0; i < 2; i++) {
           final x = bx(i * (bw + 12), bw, cw);
           cv.drawRRect(rr(x, y, bw, boxH, neo ? 26 : 20), Paint()..color = st.card);
-          if (neo) {
-            cv.drawRRect(rr(x, y, bw, boxH, 26), Paint()
-              ..color = st.line
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1);
-          }
           nt[i].paint(cv, Offset(x + 16, y + 14));
           cv.drawLine(Offset(x + 16, y + 84), Offset(x + bw - 16, y + 84), Paint()
             ..color = neo ? st.accent : st.accentInk
             ..strokeWidth = neo ? 1.4 : 0.9);
           sg[i].paint(cv, Offset(x + 16, y + 88));
+          if (i == 0) drawSig(cv, x + 16, y + 83, bw - 32, 54, ar);
         }
       }));
     }

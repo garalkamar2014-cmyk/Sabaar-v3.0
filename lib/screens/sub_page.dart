@@ -40,7 +40,7 @@ class SubPage extends StatelessWidget {
 
 Widget sectionLabel(String t) => Padding(
       padding: const EdgeInsetsDirectional.only(start: 32, bottom: 10, top: 6),
-      child: Text(t, style: inter(14, w: FontWeight.w800)),
+      child: Text(t, style: kNeo ? inter(22, w: FontWeight.w300) : inter(14, w: FontWeight.w800)),
     );
 
 /// A rounded settings row: title + optional sub-title on the left, trailing widget on the right.

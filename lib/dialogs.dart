@@ -1690,7 +1690,7 @@ class _AttachChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: on ? C.limeBright : C.popupCell,
             borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: on ? (kNeo ? C.limeBright : C.navy) : Colors.transparent, width: 1.4),
+            border: Border.all(color: on ? (kNeo ? Colors.transparent : C.navy) : Colors.transparent, width: 1.4),
           ),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(on ? Icons.check_circle_rounded : Icons.attach_file_rounded, size: 16, color: available ? (on && kNeo ? const Color(0xFF15161A) : C.popupInk) : C.muted),

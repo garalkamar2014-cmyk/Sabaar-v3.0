@@ -405,7 +405,17 @@ class Profile {
   String payInfo; // bank / payment details shown on invoices
   String terms; // default notes of a new invoice
   String cvPath, cvName, pfPath, pfName; // CV and portfolio files kept in the app
-  Profile(this.name, this.city, this.phone, {this.cvPath = '', this.cvName = '', this.pfPath = '', this.pfName = '', this.email = '', this.title = '', this.avatar = '', this.logo = '', this.payInfo = '', this.terms = ''});
+  String sig; // base64 PNG of the drawn signature (transparent background), empty when none
+  Profile(this.name, this.city, this.phone, {this.cvPath = '', this.cvName = '', this.pfPath = '', this.pfName = '', this.email = '', this.title = '', this.avatar = '', this.logo = '', this.payInfo = '', this.terms = '', this.sig = ''});
+
+  Uint8List? get sigBytes {
+    if (sig.isEmpty) return null;
+    try {
+      return base64Decode(sig);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Uint8List? get logoBytes {
     if (logo.isEmpty) return null;
@@ -662,7 +672,7 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _toJson() => {
-        'profile': {'n': profile.name, 'c': profile.city, 'p': profile.phone, 'e': profile.email, 't': profile.title, 'a': profile.avatar, 'lg': profile.logo, 'pi': profile.payInfo, 'tm': profile.terms, 'cv': profile.cvPath, 'cvn': profile.cvName, 'pf': profile.pfPath, 'pfn': profile.pfName},
+        'profile': {'n': profile.name, 'c': profile.city, 'p': profile.phone, 'e': profile.email, 't': profile.title, 'a': profile.avatar, 'lg': profile.logo, 'pi': profile.payInfo, 'tm': profile.terms, 'cv': profile.cvPath, 'cvn': profile.cvName, 'pf': profile.pfPath, 'pfn': profile.pfName, 'sg': profile.sig},
         'cur': currentSpace,
         'spaces': spaces.map((s) => s.toJson()).toList(),
         'projects': allProjects.map((p) => p.toJson()).toList(),
@@ -713,6 +723,7 @@ class AppState extends ChangeNotifier {
       cvName: (pr['cvn'] ?? '') as String,
       pfPath: (pr['pf'] ?? '') as String,
       pfName: (pr['pfn'] ?? '') as String,
+      sig: (pr['sg'] ?? '') as String,
     );
     currentSpace = (j['cur'] ?? '') as String;
     spaces

@@ -21,7 +21,9 @@ class _ReportsPageState extends State<ReportsPage> {
   String factor = 'month'; // month | client | project | type | currency
   bool line = false;
 
-  static final List<Color> _palette = [C.teal, C.navy, C.limeBright, const Color(0xFFE8A87C), const Color(0xFF8E9AD6), C.tealDeep, const Color(0xFFD97B7B), const Color(0xFFB7C46A)];
+  List<Color> get _palette => kNeo
+      ? const [Color(0xFFD8FF2A), Color(0xFF3D63FF), Color(0xFFF2F2F0), Color(0xFF8FA3FF), Color(0xFF8A9A1B), Color(0xFF6B6B73), Color(0xFFFF8A7A), Color(0xFFB9E21B)]
+      : [C.teal, C.navy, C.limeBright, const Color(0xFFE8A87C), const Color(0xFF8E9AD6), C.tealDeep, const Color(0xFFD97B7B), const Color(0xFFB7C46A)];
 
   static String _short(double v) {
     if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(1)}M';
@@ -42,6 +44,52 @@ class _ReportsPageState extends State<ReportsPage> {
           ]),
         ),
       );
+
+  /// NEO: one big lime income card, then blue outstanding and a dark overdue tile.
+  Widget _neoStats(double income, String outstanding, double overdue) {
+    const dark = Color(0xFF15161A);
+    Widget tile(String label, String value, Color bg, Color fg, Color sub) => Expanded(
+          child: Container(
+            height: 150,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(34)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: inter(11.5, w: FontWeight.w600, color: sub)),
+              const Spacer(),
+              FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(value, style: inter(34, w: FontWeight.w300, color: fg))),
+              const SizedBox(height: 2),
+              Text(kCurrency, style: inter(10, w: FontWeight.w600, color: sub)),
+            ]),
+          ),
+        );
+    return Column(children: [
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+        decoration: BoxDecoration(color: C.limeBright, borderRadius: BorderRadius.circular(38)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('INCOME', style: inter(12, w: FontWeight.w700, color: const Color(0xFF5B6812)))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(color: dark, borderRadius: BorderRadius.circular(16)),
+              child: Text('$year', style: inter(11, w: FontWeight.w800, color: C.limeBright)),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(money(income), style: inter(54, w: FontWeight.w300, color: dark, h: 1.0))),
+          const SizedBox(height: 4),
+          Text(kCurrency, style: inter(11, w: FontWeight.w700, color: const Color(0xFF5B6812))),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [
+        tile('OUTSTANDING', outstanding, const Color(0xFF3D63FF), Colors.white, Colors.white70),
+        const SizedBox(width: 10),
+        tile('OVERDUE', money(overdue), const Color(0xFF222225), overdue > 0 ? const Color(0xFFFF8A7A) : Colors.white, const Color(0xFF8D8D95)),
+      ]),
+    ]);
+  }
 
   Widget _factorCard(Map<String, double> data, double total) {
     final items = (data.entries.where((e) => e.value > 0.0001).toList()..sort((a, b) => b.value.compareTo(a.value)));
@@ -171,13 +219,15 @@ class _ReportsPageState extends State<ReportsPage> {
         const SizedBox(height: 14),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Row(children: [
-            _stat('INCOME', money(total), C.limeBright),
-            const SizedBox(width: 10),
-            _stat('OUTSTANDING', (s.unpaidEstimated ? '≈ ' : '') + money(s.unpaidTotal), C.tealSoft),
-            const SizedBox(width: 10),
-            _stat('OVERDUE', money(overdueConv), const Color(0xFFF6D6D2)),
-          ]),
+          child: kNeo
+              ? _neoStats(total, (s.unpaidEstimated ? '≈ ' : '') + money(s.unpaidTotal), overdueConv)
+              : Row(children: [
+                  _stat('INCOME', money(total), C.limeBright),
+                  const SizedBox(width: 10),
+                  _stat('OUTSTANDING', (s.unpaidEstimated ? '≈ ' : '') + money(s.unpaidTotal), C.tealSoft),
+                  const SizedBox(width: 10),
+                  _stat('OVERDUE', money(overdueConv), const Color(0xFFF6D6D2)),
+                ]),
         ),
         const SizedBox(height: 18),
         sectionLabel('EARNINGS'),
@@ -212,7 +262,7 @@ class _ReportsPageState extends State<ReportsPage> {
                             margin: const EdgeInsetsDirectional.only(start: 6, end: 6),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(color: line == o.$1 ? C.limeBright : Colors.transparent, borderRadius: BorderRadius.circular(11)),
-                            child: Text(o.$2, style: inter(9, w: FontWeight.w800, color: C.ink)),
+                            child: Text(o.$2, style: inter(9, w: FontWeight.w800, color: kNeo ? (line == o.$1 ? const Color(0xFF15161A) : C.muted) : C.ink)),
                           ),
                         ),
                     ]),
@@ -220,7 +270,7 @@ class _ReportsPageState extends State<ReportsPage> {
                     if (line)
                       SizedBox(
                         height: 170,
-                        child: CustomPaint(size: const Size(double.infinity, 170), painter: _LinePainter(monthly, C.teal, C.navy, C.muted)),
+                        child: CustomPaint(size: const Size(double.infinity, 170), painter: _LinePainter(monthly, kNeo ? C.limeBright : C.teal, kNeo ? const Color(0xFF15161A) : C.navy, C.muted)),
                       )
                     else
                       SizedBox(
@@ -231,16 +281,18 @@ class _ReportsPageState extends State<ReportsPage> {
                               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                                 SizedBox(
                                   height: 14,
-                                  child: monthly[m] > 0 ? FittedBox(child: Text(_short(monthly[m]), style: inter(8, w: FontWeight.w700, color: C.ink))) : const SizedBox(),
+                                  child: monthly[m] > 0 ? FittedBox(child: Text(_short(monthly[m]), style: inter(8, w: FontWeight.w700, color: kNeo && monthly[m] == maxM ? C.limeBright : C.ink))) : const SizedBox(),
                                 ),
                                 const SizedBox(height: 3),
                                 AnimatedContainer(
                                   duration: const Duration(milliseconds: 300),
-                                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                                  height: monthly[m] <= 0 ? 3 : 4 + 112 * monthly[m] / maxM,
+                                  margin: EdgeInsets.symmetric(horizontal: kNeo ? 2 : 2.5),
+                                  height: monthly[m] <= 0 ? (kNeo ? 14 : 3) : (kNeo ? 18 : 4) + 112 * monthly[m] / maxM,
                                   decoration: BoxDecoration(
-                                    color: monthly[m] <= 0 ? C.ink.withOpacity(0.12) : (monthly[m] == maxM ? C.navy : C.teal),
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: kNeo
+                                        ? (monthly[m] <= 0 ? const Color(0xFF3A4214) : (monthly[m] == maxM ? C.limeBright : const Color(0xFF6E7F18)))
+                                        : (monthly[m] <= 0 ? C.ink.withOpacity(0.12) : (monthly[m] == maxM ? C.navy : C.teal)),
+                                    borderRadius: BorderRadius.circular(kNeo ? 20 : 6),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
