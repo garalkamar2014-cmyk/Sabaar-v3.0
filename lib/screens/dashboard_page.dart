@@ -21,10 +21,34 @@ class DashboardPage extends StatelessWidget {
         child: Text(n, style: inter(12, w: FontWeight.w800, color: C.ink)),
       );
 
-  Widget _title(String t, {int? count}) => Padding(
+  Widget _title(String t, {int? count, Color? dot}) {
+    if (kNeo) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(32, 10, 32, 12),
+        child: Row(children: [
+          if (dot != null) ...[
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: Text(t, style: inter(26, w: FontWeight.w300, ls: -0.5))),
+          if (count != null)
+            Container(
+              constraints: const BoxConstraints(minWidth: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: (dot ?? C.limeBright).withOpacity(0.16), borderRadius: BorderRadius.circular(16)),
+              child: Text('$count', style: inter(12, w: FontWeight.w800, color: dot ?? C.limeBright)),
+            ),
+        ]),
+      );
+    }
+    return _classicTitle(t, count: count);
+  }
+
+  Widget _classicTitle(String t, {int? count}) => Padding(
         padding: const EdgeInsetsDirectional.only(start: 32, bottom: 10, top: 6),
         child: Row(children: [
-          Text(t, style: kNeo ? inter(22, w: FontWeight.w300, ls: -0.5) : inter(16, w: FontWeight.w800)),
+          Text(t, style: inter(16, w: FontWeight.w800)),
           if (count != null) ...[
             const SizedBox(width: 8),
             Container(
@@ -32,8 +56,8 @@ class DashboardPage extends StatelessWidget {
               height: 18,
               padding: const EdgeInsets.symmetric(horizontal: 5),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: kNeo ? C.limeBright : C.navy, borderRadius: BorderRadius.circular(9)),
-              child: Text('$count', style: inter(11, w: FontWeight.w700, color: kNeo ? C.navy : C.limeText)),
+              decoration: BoxDecoration(color: C.navy, borderRadius: BorderRadius.circular(9)),
+              child: Text('$count', style: inter(11, w: FontWeight.w700, color: C.limeText)),
             ),
           ],
         ]),
@@ -156,12 +180,20 @@ class DashboardPage extends StatelessWidget {
       children.add(Reveal(
         child: Container(
           margin: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 14),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          decoration: BoxDecoration(color: kNeo ? C.dangerFill : C.navy, borderRadius: BorderRadius.circular(kNeo ? 28 : 22)),
+          padding: kNeo ? const EdgeInsetsDirectional.fromSTEB(12, 12, 20, 12) : const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          decoration: BoxDecoration(color: kNeo ? C.dangerFill : C.navy, borderRadius: BorderRadius.circular(kNeo ? 34 : 22)),
           child: Row(children: [
-            Icon(Icons.notifications_active_rounded, size: 18, color: kNeo ? const Color(0xFFFF8A7A) : C.limeText),
-            const SizedBox(width: 10),
-            Expanded(child: Text(parts.map(tr).join('  ·  '), style: inter(11, w: FontWeight.w700, color: kNeo ? const Color(0xFFFF8A7A) : C.limeText))),
+            if (kNeo)
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: Color(0xFFFF8A7A), shape: BoxShape.circle),
+                child: const Icon(Icons.notifications_active_rounded, size: 20, color: Color(0xFF15161A)),
+              )
+            else
+              Icon(Icons.notifications_active_rounded, size: 18, color: C.limeText),
+            const SizedBox(width: 12),
+            Expanded(child: Text(parts.map(tr).join('  ·  '), style: inter(kNeo ? 13 : 11, w: FontWeight.w700, color: kNeo ? const Color(0xFFFF8A7A) : C.limeText))),
           ]),
         ),
       ));
@@ -169,7 +201,25 @@ class DashboardPage extends StatelessWidget {
 
     var n = 0;
     void section(String title, List<TaskRef> list, int kind, String empty) {
-      children.add(_title(title, count: list.length));
+      children.add(_title(title, count: list.length, dot: kind == 0 ? C.limeBright : (kind == 1 ? const Color(0xFF6F8BFF) : const Color(0xFFFF8A7A))));
+      if (list.isEmpty && kNeo) {
+        children.add(Container(
+          margin: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 14),
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 20, 12),
+          decoration: BoxDecoration(color: const Color(0xFF1B1B1E), borderRadius: BorderRadius.circular(30)),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: C.limeBright.withOpacity(0.16), shape: BoxShape.circle),
+              child: Icon(Icons.check_rounded, size: 18, color: C.limeBright),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(empty, style: inter(12, w: FontWeight.w500, color: const Color(0xFFB4B4BC)))),
+          ]),
+        ));
+        return;
+      }
       if (list.isEmpty) {
         children.add(Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(34, 0, 34, 14),
@@ -193,11 +243,26 @@ class DashboardPage extends StatelessWidget {
     section('UPCOMING', upcoming, 1, 'No upcoming tasks.');
     section('OVERDUE', late, 2, 'Nothing overdue. Nice.');
 
-    children.add(_title('INVOICES', count: invoices.length));
+    children.add(_title('INVOICES', count: invoices.length, dot: const Color(0xFF6F8BFF)));
     if (invoices.isEmpty) {
       children.add(Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(34, 0, 34, 14),
         child: Text('No invoices yet.', style: inter(10, w: FontWeight.w400, color: C.muted)),
+      ));
+    } else if (kNeo) {
+      children.add(SizedBox(
+        height: 190,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          itemCount: invoices.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, i) {
+            final inv = invoices[i];
+            final pr = s.project(inv.projectId);
+            return NeoInvCard(inv: inv, name: pr?.name ?? '', client: pr?.client ?? '', today: s.today);
+          },
+        ),
       ));
     } else {
       children.add(Padding(

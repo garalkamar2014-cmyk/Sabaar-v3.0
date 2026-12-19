@@ -175,8 +175,54 @@ class TaskRow extends StatelessWidget {
   final int kind;
   const TaskRow({super.key, required this.r, required this.kind});
 
+  Widget _neo(BuildContext context) {
+    const dark = Color(0xFF15161A);
+    const coral = Color(0xFFFF8A7A);
+    final label = kind == 0 ? 'DUE TODAY' : dPill(r.t.due);
+    final card = kind == 0 ? C.limeBright : (kind == 2 ? C.dangerFill : const Color(0xFF222225));
+    final title = kind == 0 ? dark : (kind == 2 ? coral : Colors.white);
+    final sub = kind == 0 ? const Color(0xFF5B6812) : const Color(0xFF8D8D95);
+    final chipBg = kind == 0 ? dark : (kind == 2 ? coral : const Color(0xFF34343A));
+    final chipFg = kind == 0 ? C.limeBright : (kind == 2 ? dark : Colors.white);
+    final btnBg = kind == 0 ? dark : (kind == 2 ? coral : C.limeBright);
+    final btnFg = kind == 0 ? C.limeBright : dark;
+    return Pressable(
+      scale: 0.98,
+      haptic: false,
+      onTap: () => showTaskPopup(context, r.p.id, r.t.id),
+      child: Container(
+        margin: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 10),
+        padding: const EdgeInsetsDirectional.fromSTEB(22, 14, 12, 14),
+        decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(34)),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.t.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: inter(17, w: FontWeight.w400, color: title, h: 1.15)),
+              const SizedBox(height: 4),
+              Text(r.p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(11, w: FontWeight.w500, color: sub)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(color: chipBg, borderRadius: BorderRadius.circular(14)),
+                child: Text(label, style: inter(9.5, w: FontWeight.w800, color: chipFg)),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: btnBg, shape: BoxShape.circle),
+            child: Icon(Icons.north_east_rounded, size: 22, color: btnFg),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (kNeo) return _neo(context);
     final label = kind == 0 ? 'DUE TODAY' : dPill(r.t.due);
     final bg = kind == 2 ? C.navy : (kind == 0 ? C.tealSoft : C.limeSoft);
     final fg = kind == 2 ? const Color(0xFFB8D63A) : (kind == 0 ? C.ink : C.navy);
@@ -206,6 +252,76 @@ class TaskRow extends StatelessWidget {
             ArrowBtn(bg: C.limeBright, size: 29),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// NEO: a big swipeable invoice card (blue = unpaid, coral = overdue, dark = paid).
+class NeoInvCard extends StatelessWidget {
+  final Invoice inv;
+  final String name;
+  final String client;
+  final DateTime today;
+  const NeoInvCard({super.key, required this.inv, required this.name, required this.client, required this.today});
+
+  @override
+  Widget build(BuildContext context) {
+    const dark = Color(0xFF15161A);
+    final late = inv.overdueOn(today);
+    final bg = inv.paid ? const Color(0xFF222225) : (late ? const Color(0xFFFF8A7A) : const Color(0xFF3D63FF));
+    final fg = onFill(bg);
+    final sub = fg == Colors.white ? Colors.white70 : const Color(0xFF3B3F46);
+    final days = today.difference(dayOf(inv.due)).inDays;
+    final status = inv.quote
+        ? 'QUOTE'
+        : inv.paid
+            ? 'PAID'
+            : late
+                ? '${tr('OVERDUE')} $days ${tr(days == 1 ? 'DAY' : 'DAYS')}'
+                : days == 0
+                    ? tr('DUE TODAY')
+                    : tr('DUE ${dPill(inv.due)}');
+    return Pressable(
+      scale: 0.97,
+      haptic: false,
+      onTap: () => showInvoicePopup(context, inv.id),
+      child: Container(
+        width: 262,
+        padding: const EdgeInsetsDirectional.fromSTEB(22, 18, 14, 18),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(36)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(16, w: FontWeight.w500, color: fg)),
+                const SizedBox(height: 2),
+                Text(client.isEmpty ? inv.code : client, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(10.5, w: FontWeight.w500, color: sub)),
+              ]),
+            ),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: inv.paid ? C.limeBright : dark, shape: BoxShape.circle),
+              child: Icon(Icons.north_east_rounded, size: 20, color: inv.paid ? dark : Colors.white),
+            ),
+          ]),
+          const Spacer(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: money(inv.partial ? inv.balance : inv.total), style: inter(38, w: FontWeight.w300, color: fg, h: 1.0)),
+              TextSpan(text: '  ${inv.cur}', style: inter(11, w: FontWeight.w600, color: sub)),
+            ])),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: fg == Colors.white ? Colors.white.withOpacity(0.18) : dark.withOpacity(0.14), borderRadius: BorderRadius.circular(14)),
+            child: Text(status, style: inter(9.5, w: FontWeight.w800, color: fg)),
+          ),
+        ]),
       ),
     );
   }
