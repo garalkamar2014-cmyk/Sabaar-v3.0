@@ -53,6 +53,7 @@ jobs:
               <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
               <intent><action android:name="android.intent.action.PROCESS_TEXT"/><data android:mimeType="text/plain"/></intent>
               <intent><action android:name="android.speech.RecognitionService"/></intent>
+              <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
           </queries>'''
           import re
           # replace existing <queries>…</queries> if present, else add before <application
@@ -71,7 +72,7 @@ jobs:
           import os
           p='android/app/src/main/AndroidManifest.xml'
           s=open(p).read()
-          perms=['POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','VIBRATE','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECORD_AUDIO','BLUETOOTH','BLUETOOTH_ADMIN','BLUETOOTH_CONNECT','USE_FULL_SCREEN_INTENT','WAKE_LOCK','SYSTEM_ALERT_WINDOW','DISABLE_KEYGUARD']
+          perms=['POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED','VIBRATE','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECORD_AUDIO','BLUETOOTH','BLUETOOTH_ADMIN','BLUETOOTH_CONNECT','USE_FULL_SCREEN_INTENT','WAKE_LOCK','SYSTEM_ALERT_WINDOW','DISABLE_KEYGUARD','READ_CALENDAR','WRITE_CALENDAR']
           for n in perms:
               tag='<uses-permission android:name="android.permission.%s"/>' % n
               if tag not in s:
@@ -118,6 +119,9 @@ jobs:
           s=open(mp).read()
           if 'AlarmReceiver' not in s:
               s=s.replace('</application>','<receiver android:name="%s.AlarmReceiver" android:exported="false" />\n    </application>' % pkg,1)
+          if 'SabaarWidget' not in s:
+              w='<receiver android:name="%s.SabaarWidget" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/sabaar_widget_info"/></receiver>' % pkg
+              s=s.replace('</application>',w+'\n    </application>',1)
           open(mp,'w').write(s)
           PY
 
@@ -244,7 +248,14 @@ jobs:
               open(f,'w').write(s)
           PY
 
-      - run: flutter build apk --release
+      - name: Build APK (retries when Maven rate-limits the runner)
+        run: |
+          for i in 1 2 3 4; do
+            flutter build apk --release && exit 0
+            echo "Build attempt $i failed, waiting before retry"
+            sleep $((i * 45))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
