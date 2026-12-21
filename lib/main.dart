@@ -80,6 +80,7 @@ class SabaarApp extends StatelessWidget {
           useMaterial3: true,
           // Arabic uses Baloo Bhaijaan 2
           fontFamily: lang == 'ar' ? 'BalooBhaijaan2' : 'Inter',
+          fontFamilyFallback: const ['BalooBhaijaan2'],
           scaffoldBackgroundColor: C.bg,
           colorScheme: ColorScheme.fromSeed(seedColor: C.navy),
         ),

@@ -249,12 +249,12 @@ class ProjectDocsRow extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 10),
       child: ActionGrid([
         ActionTile(
-          label: nProp == 0 ? 'PROPOSAL' : 'PROPOSALS ($nProp)',
+          label: nProp == 0 ? 'MAKE A\nPROPOSAL' : 'VIEW\nPROPOSALS',
           icon: Icons.description_rounded,
           onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocsPage(projectId: p.id, kind: 'proposal'))),
         ),
         ActionTile(
-          label: nCon == 0 ? 'CONTRACT' : 'CONTRACTS ($nCon)',
+          label: nCon == 0 ? 'MAKE A\nCONTRACT' : 'VIEW\nCONTRACTS',
           icon: Icons.gavel_rounded,
           onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocsPage(projectId: p.id, kind: 'contract'))),
         ),

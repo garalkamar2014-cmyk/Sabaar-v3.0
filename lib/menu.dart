@@ -63,7 +63,7 @@ Future<void> showAvatarMenu(BuildContext context) {
         child: AnimatedBuilder(
           animation: a,
           builder: (context, _) => Container(
-            color: Color.fromRGBO(15, 22, 38, 0.18 * a.value),
+            color: kNeo ? Colors.black.withOpacity((kNeoLight ? 0.22 : 0.5) * a.value) : Color.fromRGBO(15, 22, 38, 0.18 * a.value),
             child: Align(
               alignment: AlignmentDirectional.topEnd,
               child: Padding(
@@ -72,8 +72,35 @@ Future<void> showAvatarMenu(BuildContext context) {
                   scale: 0.9 + 0.1 * Curves.easeOutBack.transform(a.value.clamp(0.0, 1.0).toDouble()),
                   alignment: AlignmentDirectional.topEnd,
                   child: undark(SizedBox(
-                      width: 196,
-                      child: LiquidGlass(
+                      width: kNeo ? 244 : 196,
+                      child: kNeo
+                          ? Container(
+                              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                              decoration: BoxDecoration(
+                                color: C.popup,
+                                borderRadius: BorderRadius.circular(36),
+                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(kNeoLight ? 0.16 : 0.5), blurRadius: 40, offset: const Offset(0, 18))],
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (int i = 0; i < items.length; i++)
+                                      _Row(
+                                        item: items[i],
+                                        anim: a,
+                                        index: i,
+                                        onTap: () {
+                                          Navigator.of(ctx).pop();
+                                          nav.push(CupertinoPageRoute(builder: (_) => items[i].page()));
+                                        },
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : LiquidGlass(
                         radius: 28,
                         tint: const Color(0xFF1B2433),
                         opacity: 0.38,
@@ -140,7 +167,26 @@ class _RowState extends State<_Row> {
             tick();
             widget.onTap();
           },
-          child: AnimatedContainer(
+          child: kNeo
+              ? AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  height: 52,
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 14, 0),
+                  decoration: BoxDecoration(color: down ? C.popupCell : Colors.transparent, borderRadius: BorderRadius.circular(26)),
+                  child: Row(children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(color: down ? C.limeBright : C.popupCell, shape: BoxShape.circle),
+                      child: Icon(widget.item.icon, size: 18, color: down ? const Color(0xFF15161A) : C.popupInk),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(child: Text(widget.item.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(16, w: FontWeight.w300, color: C.popupInk))),
+                    Icon(Icons.north_east_rounded, size: 15, color: C.muted),
+                  ]),
+                )
+              : AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             height: 38,
             padding: const EdgeInsets.symmetric(horizontal: 6),

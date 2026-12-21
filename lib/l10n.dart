@@ -68,6 +68,8 @@ InlineSpan _trSpan(InlineSpan s) {
   return s;
 }
 
+final RegExp _hasArabic = RegExp(r'[\u0600-\u06FF]');
+
 class Text extends StatelessWidget {
   final String? data;
   final InlineSpan? span;
@@ -87,7 +89,13 @@ class Text extends StatelessWidget {
     if (span != null) {
       return m.Text.rich(_trSpan(span!), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow, textDirection: textDirection, softWrap: softWrap);
     }
-    return m.Text(tr(data!), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow, textDirection: textDirection, softWrap: softWrap);
+    final txt = tr(data!);
+    var st = style;
+    if (st != null && kLang != 'ar' && _hasArabic.hasMatch(txt)) {
+      // Arabic words inside the English UI: the Arabic font, joined letters (no letter spacing), Arabic line height
+      st = st.copyWith(fontFamily: 'BalooBhaijaan2', letterSpacing: 0, height: st.height ?? 1.25, leadingDistribution: TextLeadingDistribution.even);
+    }
+    return m.Text(txt, style: st, textAlign: textAlign, maxLines: maxLines, overflow: overflow, textDirection: textDirection, softWrap: softWrap);
   }
 }
 
@@ -520,6 +528,10 @@ const Map<String, String> _ar = {
   'Upload your CV in Profile first': 'ارفع سيرتك الذاتية في الملف الشخصي أولاً',
   'Upload your portfolio in Profile first': 'ارفع ملف أعمالك في الملف الشخصي أولاً',
   'Colors': 'الألوان',
+  'MAKE A\nPROPOSAL': 'إنشاء\nعرض',
+  'MAKE A\nCONTRACT': 'إنشاء\nعقد',
+  'VIEW\nPROPOSALS': 'عرض\nالعروض',
+  'VIEW\nCONTRACTS': 'عرض\nالعقود',
   'SIGNATURE': 'التوقيع',
   'Signature': 'التوقيع',
   'Sign inside the box': 'وقّع داخل المربع',

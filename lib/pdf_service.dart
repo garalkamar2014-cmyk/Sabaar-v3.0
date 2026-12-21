@@ -44,6 +44,7 @@ class PdfService {
           text: t,
           style: TextStyle(
             fontFamily: family,
+            fontFamilyFallback: const ['BalooBhaijaan2'],
             fontSize: size,
             fontWeight: w,
             color: c,
@@ -67,6 +68,7 @@ class PdfService {
           text: t,
           style: TextStyle(
             fontFamily: family,
+            fontFamilyFallback: const ['BalooBhaijaan2'],
             fontSize: size,
             fontWeight: FontWeight.w300,
             color: c,

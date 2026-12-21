@@ -165,7 +165,7 @@ class DocPdf {
     // text laid out to a fixed width (so Arabic lines up to the right) or to its own width ([fill] false)
     TextPainter tp(String t, double size, {FontWeight w = FontWeight.w400, Color? c, double? width, TextAlign? align, bool fill = true}) {
       final x = TextPainter(
-        text: TextSpan(text: t, style: TextStyle(fontFamily: family, fontSize: size, fontWeight: w, color: c ?? st.ink, height: ar ? 1.55 : 1.42, leadingDistribution: TextLeadingDistribution.even)),
+        text: TextSpan(text: t, style: TextStyle(fontFamily: family, fontFamilyFallback: const ['BalooBhaijaan2'], fontSize: size, fontWeight: w, color: c ?? st.ink, height: ar ? 1.55 : 1.42, leadingDistribution: TextLeadingDistribution.even)),
         textDirection: dir,
         textAlign: align ?? TextAlign.start,
       );

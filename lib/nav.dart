@@ -239,7 +239,37 @@ class _NavLayerState extends State<NavLayer> {
       duration: Duration(milliseconds: 260 + ((n - 1 - k) * 60)),
       curve: Interval(delay.clamp(0.0, 0.5).toDouble(), 1, curve: Curves.easeOutBack),
       builder: (context, t, child) => Transform.translate(offset: Offset(0, (1 - t) * 24), child: Transform.scale(scale: 0.85 + 0.15 * t, alignment: Alignment.bottomRight, child: child)),
-      child: _row(m),
+      child: kNeo ? _neoRow(m, k == 0) : _row(m),
+    );
+  }
+
+  Widget _neoRow(_Mi m, bool first) {
+    const ink = Color(0xFF15161A);
+    final fill = first ? C.limeBright : (kNeoLight ? Colors.white : const Color(0xFF26262A));
+    final txt = first ? ink : C.fg;
+    return Pressable(
+      onTap: m.onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Container(
+          width: 236,
+          padding: const EdgeInsets.fromLTRB(26, 8, 8, 8),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(34),
+            boxShadow: kNeoLight ? [BoxShadow(color: Colors.black.withOpacity(0.10), blurRadius: 18, offset: const Offset(0, 6))] : null,
+          ),
+          child: Row(children: [
+            Expanded(child: Text(tr(m.label).replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(13, w: FontWeight.w600, color: txt, ls: 0.6))),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: first ? ink : C.limeBright, shape: BoxShape.circle),
+              child: Icon(m.icon, size: 22, color: first ? C.limeBright : ink),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -291,7 +321,7 @@ class _NavLayerState extends State<NavLayer> {
                 duration: const Duration(milliseconds: 220),
                 builder: (context, t, _) => BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 12 * t, sigmaY: 12 * t),
-                  child: Container(color: Color.fromRGBO(15, 22, 38, 0.55 * t)),
+                  child: Container(color: kNeoLight ? Color.fromRGBO(240, 240, 236, 0.72 * t) : Color.fromRGBO(15, 22, 38, 0.55 * t)),
                 ),
               ),
             ),
