@@ -223,12 +223,8 @@ TextStyle inter(
     TextStyle(
       // Arabic uses Baloo Bhaijaan 2 (it also covers Latin letters and digits)
       fontFamily: kLang == 'ar' ? 'BalooBhaijaan2' : 'Inter',
-      // Arabic letters inside English text use the same Arabic font
-      fontFamilyFallback: const ['BalooBhaijaan2'],
       // Arabic letters inside the English UI use the same font as the Arabic UI
       fontFamilyFallback: kLang == 'ar' ? null : const ['BalooBhaijaan2'],
-      // Arabic words inside English text use the same Arabic font
-      fontFamilyFallback: const ['BalooBhaijaan2'],
       fontSize: size,
       fontWeight: w,
       color: color ?? C.fg,
