@@ -97,12 +97,37 @@ const Palette kNeoPalette = Palette(
   tabUnsel: Color(0xFF232327),
 );
 
-/// true while the NEO look is on (dark surfaces, no wallpaper, no dark-mode filter)
+/// The NEO look in daylight: warm white surfaces, the same lime and blue, dark ink.
+const Palette kNeoLightPalette = Palette(
+  name: 'NEO LIGHT',
+  navy: Color(0xFF15161A),
+  teal: Color(0xFF3D63FF),
+  tealSoft: Color(0xFFC9D3FF),
+  tealDeep: Color(0xFF2B47D1),
+  lime: Color(0xFF8FB30E),
+  limeSoft: Color(0xFFE9F5A6),
+  limeBright: Color(0xFFD8FF2A),
+  limeText: Color(0xFF5B6812),
+  cream: Color(0xFFFFFFFF),
+  hdr1: Color(0xFFF1F1ED),
+  hdr2: Color(0xFFF4F4F0),
+  hdr3: Color(0xFFF7F7F4),
+  blobA: Color(0xFF9DB1FF),
+  blobB: Color(0xFFD8FF2A),
+  tabSel: Color(0xFFDEDED8),
+  tabUnsel: Color(0xFFEAEAE5),
+);
+
+/// true while the NEO look is on (no wallpaper, no dark-mode filter)
 bool kNeo = false;
+
+/// true while the NEO look is showing its light palette
+bool kNeoLight = false;
 
 class C {
   static Palette _p = kPalettes[0];
-  static Palette get p => kNeo ? kNeoPalette : _p;
+  static Palette get p => kNeo ? (kNeoLight ? kNeoLightPalette : kNeoPalette) : _p;
+  static bool get _nl => kNeo && kNeoLight;
   static void apply(Palette x) => _p = x;
 
   // themed colours (change per space)
@@ -124,19 +149,33 @@ class C {
   static Color get tabUnsel => p.tabUnsel;
 
   // fixed colours
-  static Color get ink => kNeo ? const Color(0xFFF2F2F0) : const Color(0xFF2F3630);
-  static Color get bg => kNeo ? const Color(0xFF0E0E10) : const Color(0xFFEDEDED);
-  static Color get muted => kNeo ? const Color(0xFF8D8D95) : const Color(0xFF7C8590);
-  static Color get navInactive => kNeo ? const Color(0xFF6E6E76) : const Color(0xFF9AA3B0);
-  static Color get popup => kNeo ? const Color(0xFF1E1E21) : const Color(0xFFFFFFFF);
-  static Color get popupCell => kNeo ? const Color(0xFF2C2C30) : const Color(0xFFF0F1F2);
-  static Color get popupInk => kNeo ? const Color(0xFFF2F2F0) : const Color(0xFF2F3630);
+  static Color get ink => kNeo ? (_nl ? const Color(0xFF15161A) : const Color(0xFFF2F2F0)) : const Color(0xFF2F3630);
+  static Color get bg => kNeo ? (_nl ? const Color(0xFFF0F0EC) : const Color(0xFF0E0E10)) : const Color(0xFFEDEDED);
+  static Color get muted => kNeo ? (_nl ? const Color(0xFF6C6C74) : const Color(0xFF8D8D95)) : const Color(0xFF7C8590);
+  static Color get navInactive => kNeo ? (_nl ? const Color(0xFF85858D) : const Color(0xFF6E6E76)) : const Color(0xFF9AA3B0);
+  static Color get popup => kNeo ? (_nl ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E21)) : const Color(0xFFFFFFFF);
+  static Color get popupCell => kNeo ? (_nl ? const Color(0xFFEFEFEA) : const Color(0xFF2C2C30)) : const Color(0xFFF0F1F2);
+  static Color get popupInk => kNeo ? (_nl ? const Color(0xFF15161A) : const Color(0xFFF2F2F0)) : const Color(0xFF2F3630);
   /// text and icons that sit directly on a page or card (light in NEO, navy in classic)
-  static Color get fg => kNeo ? const Color(0xFFF2F2F0) : p.navy;
+  static Color get fg => kNeo ? (_nl ? const Color(0xFF15161A) : const Color(0xFFF2F2F0)) : p.navy;
   /// soft fill for note boxes, fields and inner cards
-  static Color get soft => kNeo ? const Color(0xFF2A2A2E) : const Color(0xD9D9D9D9);
+  static Color get soft => kNeo ? (_nl ? const Color(0xFFE8E8E3) : const Color(0xFF2A2A2E)) : const Color(0xD9D9D9D9);
   /// tinted fill for destructive buttons
-  static Color get dangerFill => kNeo ? const Color(0xFF3B2022) : const Color(0xFFFDECEA);
+  static Color get dangerFill => kNeo ? (_nl ? const Color(0xFFFFE2DD) : const Color(0xFF3B2022)) : const Color(0xFFFDECEA);
+  /// coral text and icons on [dangerFill] or on the page
+  static Color get coral => _nl ? const Color(0xFFD14A38) : const Color(0xFFFF8A7A);
+  /// lime used as text or an icon directly on a surface (olive on the light NEO look)
+  static Color get limeInk => _nl ? const Color(0xFF5B6812) : limeBright;
+  /// big rounded cards of the NEO look (project sections, document sections)
+  static Color get card => _nl ? const Color(0xFFFFFFFF) : const Color(0xFF151517);
+  static Color get card2 => _nl ? const Color(0xFFFFFFFF) : const Color(0xFF1B1B1E);
+  /// lime-tinted card
+  static Color get olive => _nl ? const Color(0xFFEAF4B6) : const Color(0xFF2A3213);
+  /// small chips, switch tracks and progress tracks
+  static Color get chipDark => _nl ? const Color(0xFFDADAD4) : const Color(0xFF3A3A40);
+  static Color get track => _nl ? const Color(0xFFDDDDD7) : const Color(0xFF2E2E33);
+  /// faint lime for bars that are not highlighted
+  static Color get barDim => _nl ? const Color(0xFFD5E58A) : const Color(0x38D8FF2A);
   /// selected chip fill and the text on it
   static Color get selFill => kNeo ? const Color(0xFFD8FF2A) : p.navy;
   static Color get onSel => kNeo ? const Color(0xFF15161A) : Colors.white;
@@ -239,14 +278,14 @@ void thud() {
 
 /// Invoice cards: tinted with the space theme so they stand apart from the grey project cards.
 BoxDecoration invoiceDeco([double radius = 25]) => kNeo
-    ? BoxDecoration(color: const Color(0xFF2A3213), borderRadius: BorderRadius.circular(radius + 7))
+    ? BoxDecoration(color: C.olive, borderRadius: BorderRadius.circular(radius + 7))
     : BoxDecoration(
         color: Color.alphaBlend(C.lime.withOpacity(0.30), const Color(0xFFFFFFFF)),
         borderRadius: BorderRadius.circular(radius),
       );
 
 BoxDecoration cardDeco([double radius = 25]) => kNeo
-    ? BoxDecoration(color: const Color(0xFF222225), borderRadius: BorderRadius.circular(radius + 7))
+    ? BoxDecoration(color: kNeoLight ? Colors.white : const Color(0xFF222225), borderRadius: BorderRadius.circular(radius + 7))
     : BoxDecoration(
         color: const Color(0xD6D6D9DB),
         borderRadius: BorderRadius.circular(radius),

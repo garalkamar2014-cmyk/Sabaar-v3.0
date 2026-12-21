@@ -142,7 +142,7 @@ class _NavLayerState extends State<NavLayer> {
             curve: Curves.easeOutCubic,
             left: on ? 14 : (_ih - 22) / 2,
             top: (_ih - 22) / 2,
-            child: Icon(e.$1, size: 22, color: kNeo ? (on ? C.navy : Colors.white.withOpacity(0.7)) : (on ? C.navy : C.navy.withOpacity(0.62))),
+            child: Icon(e.$1, size: 22, color: kNeo ? (on ? C.navy : (kNeoLight ? C.navy.withOpacity(0.5) : Colors.white.withOpacity(0.7))) : (on ? C.navy : C.navy.withOpacity(0.62))),
           ),
           Positioned(
             left: 44,
@@ -168,7 +168,7 @@ class _NavLayerState extends State<NavLayer> {
         height: _h,
         child: LiquidGlass(
           radius: _h / 2,
-          tint: kNeo ? const Color(0xFF26262A) : Colors.white,
+          tint: kNeo ? (kNeoLight ? Colors.white : const Color(0xFF26262A)) : Colors.white,
           opacity: kNeo ? 0.92 : 0.16,
           blur: 14,
           padding: const EdgeInsets.all(_pad),

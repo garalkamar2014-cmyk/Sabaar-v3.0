@@ -37,7 +37,7 @@ class DashboardPage extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               alignment: Alignment.center,
               decoration: BoxDecoration(color: (dot ?? C.limeBright).withOpacity(0.16), borderRadius: BorderRadius.circular(16)),
-              child: Text('$count', style: inter(12, w: FontWeight.w800, color: dot ?? C.limeBright)),
+              child: Text('$count', style: inter(12, w: FontWeight.w800, color: dot ?? C.limeInk)),
             ),
         ]),
       );
@@ -193,7 +193,7 @@ class DashboardPage extends StatelessWidget {
             else
               Icon(Icons.notifications_active_rounded, size: 18, color: C.limeText),
             const SizedBox(width: 12),
-            Expanded(child: Text(parts.map(tr).join('  ·  '), style: inter(kNeo ? 13 : 11, w: FontWeight.w700, color: kNeo ? const Color(0xFFFF8A7A) : C.limeText))),
+            Expanded(child: Text(parts.map(tr).join('  ·  '), style: inter(kNeo ? 13 : 11, w: FontWeight.w700, color: kNeo ? C.coral : C.limeText))),
           ]),
         ),
       ));
@@ -206,16 +206,16 @@ class DashboardPage extends StatelessWidget {
         children.add(Container(
           margin: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 14),
           padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 20, 12),
-          decoration: BoxDecoration(color: const Color(0xFF1B1B1E), borderRadius: BorderRadius.circular(30)),
+          decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(30)),
           child: Row(children: [
             Container(
               width: 34,
               height: 34,
               decoration: BoxDecoration(color: C.limeBright.withOpacity(0.16), shape: BoxShape.circle),
-              child: Icon(Icons.check_rounded, size: 18, color: C.limeBright),
+              child: Icon(Icons.check_rounded, size: 18, color: C.limeInk),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(empty, style: inter(12, w: FontWeight.w500, color: const Color(0xFFB4B4BC)))),
+            Expanded(child: Text(empty, style: inter(12, w: FontWeight.w500, color: C.muted))),
           ]),
         ));
         return;

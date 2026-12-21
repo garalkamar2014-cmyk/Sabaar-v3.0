@@ -319,7 +319,7 @@ class ActionTile extends StatelessWidget {
           child: Container(
             height: 46,
             padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 0),
-            decoration: BoxDecoration(color: bg ?? (kNeo ? const Color(0xFF2C2C30) : const Color(0xD6D6D9DB)), borderRadius: BorderRadius.circular(kNeo ? 23 : 17)),
+            decoration: BoxDecoration(color: bg ?? (kNeo ? C.popupCell : const Color(0xD6D6D9DB)), borderRadius: BorderRadius.circular(kNeo ? 23 : 17)),
             child: Row(
               children: [
                 Expanded(
@@ -579,7 +579,7 @@ class ProgressBar extends StatelessWidget {
           final fw = math.max(27.0, cs.maxWidth * v);
           return Container(
             height: kNeo ? 30 : 27,
-            decoration: BoxDecoration(color: kNeo ? const Color(0xFF34343A) : const Color(0xFFFBFCF3), borderRadius: BorderRadius.circular(15)),
+            decoration: BoxDecoration(color: kNeo ? C.chipDark : const Color(0xFFFBFCF3), borderRadius: BorderRadius.circular(15)),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Container(

@@ -122,6 +122,7 @@ class SettingsPage extends StatelessWidget {
           trailing: Icon(Icons.open_in_new_rounded, size: 18, color: C.ink),
           onTap: () => NativeAlarm.openOverlaySettings(),
         ),
+        if (s.look != 'neo') ...[
         SettingRow(
           title: 'Colors',
           sub: 'Color theme of the whole app',
@@ -137,13 +138,14 @@ class SettingsPage extends StatelessWidget {
           trailing: Pill(s.wallpaper == 0 ? 'NONE' : '${s.wallpaper} / 10', bg: C.tealSoft, fg: C.ink),
           onTap: () => _pickWallpaper(context, s),
         ),
+        ],
         SettingRow(
           title: 'Appearance',
-          sub: s.themeMode == 'auto' ? 'Dark mode follows day and night' : 'Light or dark look',
-          trailing: Pill(s.themeMode == 'dark' ? 'DARK' : (s.themeMode == 'auto' ? 'AUTO' : 'LIGHT'), bg: C.tealSoft, fg: C.ink),
+          sub: s.modeNow == 'auto' ? 'Dark mode follows day and night' : 'Light or dark look',
+          trailing: Pill(s.modeNow == 'dark' ? 'DARK' : (s.modeNow == 'auto' ? 'AUTO' : 'LIGHT'), bg: C.tealSoft, fg: C.ink),
           onTap: () => _pickAppearance(context, s),
         ),
-        if (s.themeMode == 'auto') ...[
+        if (s.modeNow == 'auto') ...[
           SettingRow(
             title: 'Dark mode starts',
             sub: 'Evening',
@@ -298,12 +300,6 @@ class SettingsPage extends StatelessWidget {
               s.setLockAfter(opts[(opts.indexOf(s.lockAfterSec) + 1) % opts.length]);
             },
           ),
-        SettingRow(
-          title: 'Hear today\'s briefing',
-          sub: 'Tasks, late invoices and hints, read out loud',
-          trailing: Pill('PLAY', bg: C.limeBright, fg: C.ink),
-          onTap: () => Briefing.speak(s),
-        ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(32, 4, 32, 0),
           child: Text('Home screen widget: long-press your home screen, tap Widgets and pick Sabaar.', style: inter(9.5, color: C.muted)),
@@ -404,7 +400,7 @@ Future<void> _pickAppearance(BuildContext context, AppState s) => showPopup<void
               child: Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                decoration: BoxDecoration(color: s.themeMode == e.$1 ? C.teal : C.popupCell, borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(color: s.modeNow == e.$1 ? C.teal : C.popupCell, borderRadius: BorderRadius.circular(18)),
                 child: Row(children: [
                   Text(e.$2, style: inter(12, w: FontWeight.w800, color: C.popupInk)),
                   const SizedBox(width: 10),

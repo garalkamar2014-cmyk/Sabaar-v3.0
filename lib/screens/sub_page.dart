@@ -101,8 +101,8 @@ class MiniSwitch extends StatelessWidget {
         height: 26,
         padding: const EdgeInsets.all(3),
         alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-        decoration: BoxDecoration(color: kNeo ? (value ? C.limeBright : const Color(0xFF3A3A40)) : (value ? C.teal : const Color(0xFFC9CDD2)), borderRadius: BorderRadius.circular(14)),
-        child: Container(width: 20, height: 20, decoration: BoxDecoration(color: kNeo && value ? const Color(0xFF15161A) : Colors.white, shape: BoxShape.circle)),
+        decoration: BoxDecoration(color: kNeo ? (value ? C.limeBright : C.chipDark) : (value ? C.teal : const Color(0xFFC9CDD2)), borderRadius: BorderRadius.circular(14)),
+        child: Container(width: 20, height: 20, decoration: BoxDecoration(color: kNeo && value ? const Color(0xFF15161A) : (kNeoLight ? const Color(0xFFFFFFFF) : Colors.white), shape: BoxShape.circle)),
       ),
     );
   }

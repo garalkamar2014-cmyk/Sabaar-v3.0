@@ -539,9 +539,17 @@ class AppState extends ChangeNotifier {
   Timer? _themeTimer;
   bool _lastDark = false;
 
+  String neoMode = 'dark'; // the NEO look has its own light / dark / auto choice
+  String get modeNow => look == 'neo' ? neoMode : themeMode;
+  /// sets the global flags: classic dark uses the colour filter, NEO has real dark and light palettes
+  void _applyDark(bool d) {
+    kDark = d && look != 'neo';
+    kNeoLight = look == 'neo' && !d;
+  }
+
   bool get isDarkNow {
-    if (themeMode == 'dark') return true;
-    if (themeMode == 'light') return false;
+    if (modeNow == 'dark') return true;
+    if (modeNow == 'light') return false;
     final n = DateTime.now();
     final m = n.hour * 60 + n.minute;
     return darkFromMin > darkToMin ? (m >= darkFromMin || m < darkToMin) : (m >= darkFromMin && m < darkToMin);
@@ -551,7 +559,7 @@ class AppState extends ChangeNotifier {
     final d = isDarkNow;
     if (d == _lastDark) return;
     _lastDark = d;
-    kDark = d;
+    _applyDark(d);
     notifyListeners();
     rebuildAll();
   }
@@ -563,11 +571,17 @@ class AppState extends ChangeNotifier {
   }
 
   void setAppearance({String? mode, int? from, int? to}) {
-    if (mode != null) themeMode = mode;
+    if (mode != null) {
+      if (look == 'neo') {
+        neoMode = mode;
+      } else {
+        themeMode = mode;
+      }
+    }
     if (from != null) darkFromMin = from;
     if (to != null) darkToMin = to;
     _lastDark = isDarkNow;
-    kDark = _lastDark;
+    _applyDark(_lastDark);
     notifyListeners();
     rebuildAll();
   }
@@ -700,6 +714,7 @@ class AppState extends ChangeNotifier {
           've': voiceEngine,
           'na': notifAsked,
           'thm': themeMode,
+          'nmd': neoMode,
           'wp': wallpaper,
           'th': themeIdx,
           'dfm': darkFromMin,
@@ -765,6 +780,7 @@ class AppState extends ChangeNotifier {
     voiceEngine = (st['ve'] ?? 'whisper') as String;
     notifAsked = (st['na'] ?? false) as bool;
     themeMode = (st['thm'] ?? 'light') as String;
+    neoMode = (st['nmd'] ?? 'dark') as String;
     wallpaper = ((st['wp'] ?? 0) as num).toInt().clamp(0, 10);
     kWallpaper.value = wallpaper;
     themeIdx = ((st['th'] ?? -1) as num).toInt();
@@ -846,7 +862,7 @@ class AppState extends ChangeNotifier {
     }
     _loaded = true;
     _lastDark = isDarkNow;
-    kDark = _lastDark;
+    _applyDark(_lastDark);
     _themeTimer?.cancel();
     _themeTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkDark());
     await _save();
@@ -1473,6 +1489,8 @@ class AppState extends ChangeNotifier {
   void setLook(String v) {
     look = v;
     kNeo = v == 'neo';
+    _lastDark = isDarkNow;
+    _applyDark(_lastDark);
     notifyListeners();
     rebuildAll();
   }

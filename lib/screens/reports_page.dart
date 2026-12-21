@@ -239,7 +239,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 onTap: () => setState(() => factor = f.$1),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(color: factor == f.$1 ? C.selFill : (kNeo ? const Color(0xFF2A2A2E) : C.tealSoft), borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(color: factor == f.$1 ? C.selFill : (kNeo ? C.soft : C.tealSoft), borderRadius: BorderRadius.circular(14)),
                   child: Text(f.$2, style: inter(10.5, w: FontWeight.w800, color: factor == f.$1 ? C.onSel : C.ink)),
                 ),
               ),
@@ -270,7 +270,7 @@ class _ReportsPageState extends State<ReportsPage> {
                     if (line)
                       SizedBox(
                         height: 170,
-                        child: CustomPaint(size: const Size(double.infinity, 170), painter: _LinePainter(monthly, kNeo ? C.limeBright : C.teal, kNeo ? const Color(0xFF15161A) : C.navy, C.muted)),
+                        child: CustomPaint(size: const Size(double.infinity, 170), painter: _LinePainter(monthly, kNeo ? (kNeoLight ? C.teal : C.limeBright) : C.teal, kNeo ? const Color(0xFF15161A) : C.navy, C.muted)),
                       )
                     else
                       SizedBox(
@@ -281,7 +281,7 @@ class _ReportsPageState extends State<ReportsPage> {
                               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                                 SizedBox(
                                   height: 14,
-                                  child: monthly[m] > 0 ? FittedBox(child: Text(_short(monthly[m]), style: inter(8, w: FontWeight.w700, color: kNeo && monthly[m] == maxM ? C.limeBright : C.ink))) : const SizedBox(),
+                                  child: monthly[m] > 0 ? FittedBox(child: Text(_short(monthly[m]), style: inter(8, w: FontWeight.w700, color: kNeo && monthly[m] == maxM ? C.limeInk : C.ink))) : const SizedBox(),
                                 ),
                                 const SizedBox(height: 3),
                                 AnimatedContainer(
@@ -290,7 +290,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                   height: monthly[m] <= 0 ? (kNeo ? 14 : 3) : (kNeo ? 18 : 4) + 112 * monthly[m] / maxM,
                                   decoration: BoxDecoration(
                                     color: kNeo
-                                        ? (monthly[m] <= 0 ? const Color(0xFF3A4214) : (monthly[m] == maxM ? C.limeBright : const Color(0xFF6E7F18)))
+                                        ? (monthly[m] <= 0 ? C.barDim : (monthly[m] == maxM ? C.limeBright : (kNeoLight ? const Color(0xFFA9C42A) : const Color(0xFF6E7F18))))
                                         : (monthly[m] <= 0 ? C.ink.withOpacity(0.12) : (monthly[m] == maxM ? C.navy : C.teal)),
                                     borderRadius: BorderRadius.circular(kNeo ? 20 : 6),
                                   ),

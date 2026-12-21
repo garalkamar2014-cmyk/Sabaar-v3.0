@@ -178,10 +178,11 @@ class TaskRow extends StatelessWidget {
   Widget _neo(BuildContext context) {
     const dark = Color(0xFF15161A);
     const coral = Color(0xFFFF8A7A);
+    final coralInk = C.coral;
     final label = kind == 0 ? 'DUE TODAY' : dPill(r.t.due);
     final card = kind == 0 ? C.limeBright : (kind == 2 ? C.dangerFill : const Color(0xFF222225));
-    final title = kind == 0 ? dark : (kind == 2 ? coral : Colors.white);
-    final sub = kind == 0 ? const Color(0xFF5B6812) : const Color(0xFF8D8D95);
+    final title = kind == 0 ? dark : (kind == 2 ? coralInk : Colors.white);
+    final sub = kind == 0 ? const Color(0xFF5B6812) : (kind == 2 && kNeoLight ? const Color(0xFF6C6C74) : const Color(0xFF8D8D95));
     final chipBg = kind == 0 ? dark : (kind == 2 ? coral : const Color(0xFF34343A));
     final chipFg = kind == 0 ? C.limeBright : (kind == 2 ? dark : Colors.white);
     final btnBg = kind == 0 ? dark : (kind == 2 ? coral : C.limeBright);

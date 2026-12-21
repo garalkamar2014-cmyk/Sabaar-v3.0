@@ -7,7 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'extras.dart';
 import 'models.dart';
-import 'theme.dart' show money, kCurrency, kNeo;
+import 'theme.dart' show money, kCurrency, kNeo, kNeoLight;
 
 String _dateLong(DateTime d, bool ar) {
   const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -153,7 +153,7 @@ class DocPdf {
 
   static Future<Uint8List> build(DocItem d, AppState s) async {
     final ar = d.lang == 'ar';
-    final neo = kNeo;
+    final neo = kNeo && !kNeoLight;
     final st = neo ? _S.darkLook : _S.light;
     final family = ar ? 'BalooBhaijaan2' : 'Inter';
     final dir = ar ? TextDirection.rtl : TextDirection.ltr;

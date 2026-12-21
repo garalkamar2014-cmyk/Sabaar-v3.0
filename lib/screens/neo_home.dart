@@ -129,7 +129,7 @@ List<Widget> neoHomeTop(BuildContext context, AppState s) {
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text(ar ? 'المقبوض آخر ٧ أيام' : 'Received this week', style: inter(16, w: FontWeight.w300, color: C.ink))),
-        Text('${money(weekTotal)} $kCurrency', style: inter(12, w: FontWeight.w800, color: C.limeBright)),
+        Text('${money(weekTotal)} $kCurrency', style: inter(12, w: FontWeight.w800, color: C.limeInk)),
       ]),
       const SizedBox(height: 26),
       SizedBox(
@@ -153,7 +153,7 @@ List<Widget> neoHomeTop(BuildContext context, AppState s) {
                     height: 34 + 70 * f,
                     margin: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
-                      color: i == hi ? C.limeBright : C.limeBright.withOpacity(0.22),
+                      color: i == hi ? C.limeBright : C.barDim,
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),

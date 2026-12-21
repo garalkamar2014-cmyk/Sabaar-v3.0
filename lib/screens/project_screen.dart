@@ -34,7 +34,7 @@ class ProjectScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
                   decoration: BoxDecoration(color: C.limeBright.withOpacity(0.16), borderRadius: BorderRadius.circular(20)),
-                  child: Text('$count', style: inter(11, w: FontWeight.w800, color: C.limeBright)),
+                  child: Text('$count', style: inter(11, w: FontWeight.w800, color: C.limeInk)),
                 ),
             ]),
           )
@@ -55,7 +55,7 @@ class ProjectScreen extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       decoration: kNeo
           ? BoxDecoration(
-              color: const Color(0xFF151517),
+              color: C.card,
               borderRadius: BorderRadius.circular(34),
             )
           : BoxDecoration(
@@ -73,7 +73,7 @@ class ProjectScreen extends StatelessWidget {
         child: Container(
           width: 22,
           height: 22,
-          decoration: BoxDecoration(color: kNeo ? const Color(0xFF3A3A40) : Colors.white.withOpacity(0.75), borderRadius: BorderRadius.circular(kNeo ? 11 : 8)),
+          decoration: BoxDecoration(color: kNeo ? C.chipDark : Colors.white.withOpacity(0.75), borderRadius: BorderRadius.circular(kNeo ? 11 : 8)),
           child: Icon(Icons.close_rounded, size: 15, color: C.fg),
         ),
       );
@@ -119,7 +119,7 @@ class ProjectScreen extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: t.done ? (kNeo ? C.limeBright : C.navy) : Colors.transparent,
                               borderRadius: BorderRadius.circular(5),
-                              border: Border.all(color: kNeo ? (t.done ? C.limeBright : Colors.white54) : C.navy, width: 1.6),
+                              border: Border.all(color: kNeo ? (t.done ? C.limeBright : C.muted) : C.navy, width: 1.6),
                             ),
                             child: AnimatedScale(
                               scale: t.done ? 1 : 0,
@@ -236,7 +236,7 @@ class ProjectScreen extends StatelessWidget {
                         size: 89,
                         stroke: 13,
                         value: p.progress,
-                        track: kNeo ? const Color(0xFF2E2E33) : C.navy,
+                        track: kNeo ? C.track : C.navy,
                         fill: kNeo ? C.limeBright : C.lime,
                         child: Text.rich(TextSpan(children: [
                           TextSpan(text: '${(p.progress * 100).round()}', style: inter(24, w: FontWeight.w800, color: C.ink)),
@@ -409,7 +409,7 @@ class ProjectScreen extends StatelessWidget {
                     child: Container(
                       margin: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 12),
                       padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 12, 14),
-                      decoration: BoxDecoration(color: kNeo ? const Color(0xFF2A3213) : C.soft, borderRadius: BorderRadius.circular(kNeo ? 28 : 22)),
+                      decoration: BoxDecoration(color: kNeo ? C.olive : C.soft, borderRadius: BorderRadius.circular(kNeo ? 28 : 22)),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
