@@ -371,7 +371,7 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
       }
     }
     if (lines.isEmpty) return;
-    _react(BotMood.worried, ms: 3600 * lines.length + 600);
+    _react(lines.length >= 3 ? BotMood.angry : BotMood.worried, ms: 3600 * lines.length + 600);
     var delay = 0;
     for (final l in lines) {
       _readTimers.add(Timer(Duration(milliseconds: delay), () {
@@ -436,12 +436,14 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     if (sDone != null) {
       if (done > sDone!) {
         ctrl.play(BotAction.celebrate);
+        _react(BotMood.joy, ms: 2200);
         _say('Nice work!');
       } else if (pays > sPays!) {
-        _react(BotMood.love, ms: 2800);
+        _react(BotMood.money, ms: 3000);
         _say('Payment received!');
       } else if (projects > sProjects!) {
         ctrl.play(BotAction.celebrate);
+        _react(BotMood.sparkle, ms: 2600);
         _say('New project!');
       } else if (tasks.length > sTasks!) {
         ctrl.play(BotAction.nod);

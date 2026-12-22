@@ -29,6 +29,8 @@ class _NeoBotHeadState extends State<NeoBotHead> with SingleTickerProviderStateM
   double nextBlink = 3, blinkAt = -9, lastS = 0;
   String lastTimer = '';
   double tmix = 0; // 0 = eyes, 1 = the running timer fills the face
+  double sad = 0, angry = 0, think = 0, gmix = 0;
+  BotMood glyph = BotMood.sparkle;
   double open = 1, happy = 0, worry = 0, wide = 1, tall = 1, glow = 1, love = 0, dizzy = 0;
   Offset cur = Offset.zero;
   BotAction action = BotAction.none;
@@ -55,6 +57,12 @@ class _NeoBotHeadState extends State<NeoBotHead> with SingleTickerProviderStateM
       if (tt != null) lastTimer = tt;
       tmix = tmix + ((tt != null ? 1.0 : 0.0) - tmix) * (1 - math.exp(-dt * 6));
       final m = widget.mood;
+      final isGl = m == BotMood.sparkle || m == BotMood.joy || m == BotMood.confused || m == BotMood.money || m == BotMood.shy;
+      if (isGl) glyph = m;
+      gmix = gmix + ((isGl ? 1.0 : 0.0) - gmix) * (1 - math.exp(-dt * 8));
+      sad = sad + ((m == BotMood.sad ? 1.0 : 0.0) - sad) * (1 - math.exp(-dt * 5));
+      angry = angry + ((m == BotMood.angry ? 1.0 : 0.0) - angry) * (1 - math.exp(-dt * 6));
+      think = think + ((m == BotMood.thinking ? 1.0 : 0.0) - think) * (1 - math.exp(-dt * 5));
       double g(double v, double goal, double rate) => v + (goal - v) * (1 - math.exp(-dt * rate));
       open = g(open, m == BotMood.sleepy ? 0.32 : (m == BotMood.focused ? 0.62 : (m == BotMood.surprised ? 1.18 : (m == BotMood.listening ? 1.08 : 1))), 5);
       happy = g(happy, (m == BotMood.happy ? 1 : (m == BotMood.love ? 0.8 : 0)), 5);
@@ -187,7 +195,7 @@ class _NeoPainter extends CustomPainter {
       canvas.drawRRect(ear, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.white.withOpacity(0.12));
     }
     // soft eye-coloured glow behind the head
-    final eyeCol = Color.lerp(_lime, _coral, st.love)!;
+    final eyeCol = Color.lerp(Color.lerp(_lime, _coral, st.love)!, _coral, 0.6 * st.angry)!;
     canvas.drawRRect(body.inflate(s * 0.012), Paint()..color = eyeCol.withOpacity(0.10 + 0.05 * talk)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.07));
     // body: graphite plastic with a light rim
     canvas.drawRRect(
@@ -217,23 +225,24 @@ class _NeoPainter extends CustomPainter {
     // eyes
     final eyeY = lookY * s * 0.02;
     final tm = st.tmix.clamp(0.0, 1.0).toDouble();
+    final gm = st.gmix.clamp(0.0, 1.0).toDouble();
     final blinkP = ((t - st.blinkAt) / 0.16);
     final blink = (blinkP >= 0 && blinkP < 1) ? 1 - math.sin(blinkP * math.pi) : 1.0;
     final hp = (st.happy + happyBoost).clamp(0.0, 1.0).toDouble();
     final base = s * 0.2;
     for (final sd in [-1, 1]) {
-      var h = base * st.open * openMul * blink * eyeOpen * (1 + 0.12 * talk) * (1 - tm);
+      var h = base * st.open * openMul * blink * eyeOpen * (1 + 0.12 * talk) * (1 - tm) * (1 - gm) * (1 - 0.3 * st.sad - 0.38 * st.angry - 0.25 * st.think);
       if (sd == -1) h *= (1 - 0.88 * winkL);
       if (st.dizzy > 0.01) h *= 1 + 0.35 * st.dizzy * math.sin(t * 9 + sd * 1.6);
       final ew = s * 0.105 * st.wide;
-      final ex = sd * s * 0.125 + lookX * s * 0.04;
-      final ey = eyeY + (st.dizzy > 0.01 ? 0.0 : 0.0);
-      final ang = sd * -0.28 * st.worry;
+      final ex = sd * s * 0.125 + lookX * s * 0.04 + st.think * s * 0.035;
+      final ey = eyeY - st.think * s * 0.04;
+      final ang = sd * (-0.28 * st.worry - 0.2 * st.sad + 0.32 * st.angry);
       canvas.save();
       canvas.translate(ex, ey);
       canvas.rotate(ang);
       final glow = Paint()..color = eyeCol.withOpacity(0.55 + 0.15 * talk)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.04);
-      if (tm < 0.97 && hp < 0.98 && h > 0.5) {
+      if (tm < 0.97 && gm < 0.97 && hp < 0.98 && h > 0.5) {
         final r = Rect.fromCenter(center: Offset.zero, width: ew, height: math.max(h, ew * 0.5));
         final rr = RRect.fromRectAndRadius(r, Radius.circular(ew / 2));
         canvas.saveLayer(null, Paint()..color = Colors.white.withOpacity(1 - hp));
@@ -241,6 +250,13 @@ class _NeoPainter extends CustomPainter {
         canvas.drawRRect(rr, Paint()..color = eyeCol);
         canvas.drawRRect(rr.deflate(ew * 0.18), Paint()..color = Colors.white.withOpacity(0.30));
         canvas.restore();
+      }
+      if (st.angry > 0.05 && h > 0.5) {
+        canvas.drawLine(Offset(-ew * 0.9, -h / 2 - s * 0.04), Offset(ew * 0.9, -h / 2 - s * 0.04), Paint()..color = _coral.withOpacity(st.angry * (1 - tm))..strokeWidth = ew * 0.24..strokeCap = StrokeCap.round);
+      }
+      if (st.sad > 0.05 && sd == 1 && h > 0.5) {
+        final ph = (t * 0.7) % 1;
+        canvas.drawOval(Rect.fromCenter(center: Offset(ew * 0.1, h / 2 + s * 0.02 + ph * s * 0.1), width: s * 0.034, height: s * 0.05), Paint()..color = const Color(0xFF8FBBFF).withOpacity(st.sad * (1 - ph) * (1 - tm)));
       }
       if (hp > 0.02 && tm < 0.5) {
         // happy: the eye turns into a soft arch
@@ -252,6 +268,61 @@ class _NeoPainter extends CustomPainter {
         canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = ew * 0.36..strokeCap = StrokeCap.round..color = eyeCol.withOpacity(hp * eyeOpen));
       }
       canvas.restore();
+    }
+    if (st.think > 0.05 && tm < 0.5) {
+      for (int i = 0; i < 3; i++) {
+        final a = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(t * 6 - i * 1.2));
+        canvas.drawCircle(Offset(bw * 0.28 + i * s * 0.045, -bh * 0.24 - i * s * 0.02), s * 0.014, Paint()..color = eyeCol.withOpacity(a * st.think));
+      }
+    }
+    if (gm > 0.02 && tm < 0.97) {
+      final al = gm * (1 - tm);
+      final u = s * 0.1;
+      void stroke(Path p, double wd) {
+        canvas.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = wd..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round..color = eyeCol.withOpacity(0.5 * al)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.035));
+        canvas.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = wd * 0.8..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round..color = eyeCol.withOpacity(al));
+      }
+      for (final sd in [-1.0, 1.0]) {
+        canvas.save();
+        canvas.translate(sd * s * 0.125 + lookX * s * 0.04, eyeY);
+        switch (st.glyph) {
+          case BotMood.sparkle:
+            final r = u * 0.95 * (1 + 0.1 * math.sin(t * 5 + sd));
+            final p = Path()
+              ..moveTo(0, -r)
+              ..quadraticBezierTo(0, 0, r, 0)
+              ..quadraticBezierTo(0, 0, 0, r)
+              ..quadraticBezierTo(0, 0, -r, 0)
+              ..quadraticBezierTo(0, 0, 0, -r);
+            canvas.drawPath(p, Paint()..color = eyeCol.withOpacity(0.5 * al)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.035));
+            canvas.drawPath(p, Paint()..color = eyeCol.withOpacity(al));
+          case BotMood.joy:
+            final wd = u * 0.42;
+            stroke(Path()..moveTo(-sd * wd, -wd)..lineTo(sd * wd * 0.8, 0)..lineTo(-sd * wd, wd), u * 0.36);
+          case BotMood.confused:
+            canvas.rotate(sd * 0.16);
+            final rr = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: u * 0.95, height: u * 0.22), Radius.circular(u * 0.11));
+            canvas.drawRRect(rr.inflate(1.5), Paint()..color = eyeCol.withOpacity(0.5 * al)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.03));
+            canvas.drawRRect(rr, Paint()..color = eyeCol.withOpacity(al));
+            canvas.rotate(-sd * 0.16);
+            if (sd == 1) {
+              final q = TextPainter(text: TextSpan(text: '?', style: TextStyle(fontSize: u * 1.05, fontWeight: FontWeight.w800, color: eyeCol.withOpacity(al))), textDirection: TextDirection.ltr)..layout();
+              q.paint(canvas, Offset(u * 0.75, -u * 1.45 + math.sin(t * 4) * 1.5));
+            }
+          case BotMood.money:
+            final d = TextPainter(
+              text: TextSpan(text: '\$', style: TextStyle(fontSize: u * 1.9 * (1 + 0.07 * math.sin(t * 6)), fontWeight: FontWeight.w900, color: eyeCol.withOpacity(al), shadows: [Shadow(color: eyeCol.withOpacity(0.7 * al), blurRadius: s * 0.04)])),
+              textDirection: TextDirection.ltr,
+            )..layout();
+            d.paint(canvas, Offset(-d.width / 2, -d.height / 2));
+          case BotMood.shy:
+            stroke(Path()..moveTo(-u * 0.5, -u * 0.12)..quadraticBezierTo(0, u * 0.5, u * 0.5, -u * 0.12), u * 0.3);
+            canvas.drawOval(Rect.fromCenter(center: Offset(0, u * 0.95), width: u * 1.1, height: u * 0.45), Paint()..color = _coral.withOpacity(0.45 * al)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.02));
+          default:
+            break;
+        }
+        canvas.restore();
+      }
     }
     if (tm > 0.02 && st.lastTimer.isNotEmpty) {
       // the running timer takes the place of the eyes

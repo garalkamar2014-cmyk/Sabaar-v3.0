@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'bot_frames.dart';
 import 'theme.dart';
 
-enum BotMood { idle, happy, worried, focused, sleepy, surprised, listening, love, dizzy }
+enum BotMood { idle, happy, worried, focused, sleepy, surprised, listening, love, dizzy, sparkle, joy, sad, angry, confused, money, shy, thinking }
 
 enum BotAction { none, dance, celebrate, spin, yawn, giggle, wave, wink, nod, shake, think }
 
@@ -511,6 +511,82 @@ class _BotPainter extends CustomPainter {
           canvas.drawPath(p, stroke..strokeWidth = 1.8);
         }
         canvas.drawPath(Path()..moveTo(42, 60)..quadraticBezierTo(46, 56, 50, 60)..quadraticBezierTo(54, 64, 58, 60), stroke..strokeWidth = 2.6);
+        break;
+      case BotMood.sparkle:
+        for (final cx in [exL, exR]) {
+          final r = 7.5 * (1 + 0.1 * math.sin(t * 6 + cx));
+          final p = Path()
+            ..moveTo(cx, ey - r)
+            ..quadraticBezierTo(cx, ey, cx + r, ey)
+            ..quadraticBezierTo(cx, ey, cx, ey + r)
+            ..quadraticBezierTo(cx, ey, cx - r, ey)
+            ..quadraticBezierTo(cx, ey, cx, ey - r);
+          canvas.drawPath(p, halo);
+          canvas.drawPath(p, fill);
+        }
+        canvas.drawPath(Path()..moveTo(41, 55)..quadraticBezierTo(50, 66, 59, 55)..close(), fill);
+        break;
+      case BotMood.joy:
+        for (final sd in [-1.0, 1.0]) {
+          final cx = sd < 0 ? exL : exR;
+          canvas.drawPath(Path()..moveTo(cx - sd * 5, ey - 5.5)..lineTo(cx + sd * 4, ey)..lineTo(cx - sd * 5, ey + 5.5), stroke..strokeWidth = 3.4);
+        }
+        canvas.drawPath(Path()..moveTo(41, 55)..quadraticBezierTo(50, 68, 59, 55)..close(), fill);
+        cheeks();
+        break;
+      case BotMood.sad:
+        eye(exL, 11, 11);
+        eye(exR, 11, 11);
+        canvas.drawLine(Offset(exL - 6, ey - 10), Offset(exL + 5, ey - 7), stroke..strokeWidth = 2.6);
+        canvas.drawLine(Offset(exR + 6, ey - 10), Offset(exR - 5, ey - 7), stroke);
+        canvas.drawPath(Path()..moveTo(43, 62)..quadraticBezierTo(50, 55, 57, 62), stroke..strokeWidth = 3);
+        final ty = ey + 8 + ((t * 0.7) % 1) * 12;
+        canvas.drawOval(Rect.fromCenter(center: Offset(exR + 2, ty), width: 3.4, height: 5), Paint()..color = const Color(0xFF9BE3F2).withOpacity(1 - ((t * 0.7) % 1)));
+        break;
+      case BotMood.angry:
+        eye(exL, 9, 12);
+        eye(exR, 9, 12);
+        const red = Color(0xFFFF8A7A);
+        final bp = Paint()..color = red..style = PaintingStyle.stroke..strokeWidth = 3.2..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(exL - 7, ey - 9), Offset(exL + 6, ey - 4.5), bp);
+        canvas.drawLine(Offset(exR + 7, ey - 9), Offset(exR - 6, ey - 4.5), bp);
+        canvas.drawPath(Path()..moveTo(43, 62)..quadraticBezierTo(50, 56, 57, 62), stroke..strokeWidth = 3);
+        break;
+      case BotMood.confused:
+        canvas.drawLine(Offset(exL - 6, ey + 1), Offset(exL + 6, ey - 1.5), stroke..strokeWidth = 3.4);
+        canvas.drawLine(Offset(exR - 6, ey - 1.5), Offset(exR + 6, ey + 1), stroke);
+        final q = TextPainter(text: TextSpan(text: '?', style: TextStyle(color: glow, fontSize: 13, fontWeight: FontWeight.w800)), textDirection: TextDirection.ltr)..layout();
+        q.paint(canvas, Offset(70, 26 + 1.5 * math.sin(t * 4)));
+        canvas.drawPath(Path()..moveTo(43, 59)..quadraticBezierTo(46.5, 55, 50, 59)..quadraticBezierTo(53.5, 63, 57, 59), stroke..strokeWidth = 2.6);
+        break;
+      case BotMood.money:
+        for (final cx in [exL, exR]) {
+          final d = TextPainter(
+            text: TextSpan(text: '\$', style: TextStyle(color: const Color(0xFFC5F25A), fontSize: 19 * (1 + 0.08 * math.sin(t * 7)), fontWeight: FontWeight.w900, shadows: [Shadow(color: glow.withOpacity(0.6), blurRadius: 5)])),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          d.paint(canvas, Offset(cx - d.width / 2, ey - d.height / 2));
+        }
+        canvas.drawPath(Path()..moveTo(41, 55)..quadraticBezierTo(50, 67, 59, 55)..close(), fill);
+        break;
+      case BotMood.shy:
+        for (final cx in [exL, exR]) {
+          canvas.drawPath(Path()..moveTo(cx - 6, ey - 1)..quadraticBezierTo(cx, ey + 7, cx + 6, ey - 1), stroke..strokeWidth = 3.2);
+        }
+        canvas.drawPath(Path()..moveTo(45, 57)..quadraticBezierTo(50, 61, 55, 57), stroke..strokeWidth = 2.8);
+        cheeks();
+        break;
+      case BotMood.thinking:
+        canvas.save();
+        canvas.translate(-3, -4);
+        eye(exL, 14 * blink, 12);
+        eye(exR, 14 * blink, 12);
+        canvas.restore();
+        canvas.drawLine(const Offset(44, 58), const Offset(54, 57), stroke..strokeWidth = 3);
+        for (int i = 0; i < 3; i++) {
+          final a = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(t * 6 - i * 1.2));
+          canvas.drawCircle(Offset(66 + i * 5.0, 33 - i * 2.0), 1.7, Paint()..color = glow.withOpacity(a));
+        }
         break;
       case BotMood.idle:
         if (act == BotAction.giggle) {

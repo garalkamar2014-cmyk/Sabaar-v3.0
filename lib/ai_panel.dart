@@ -306,7 +306,13 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
 
   final bot = BotController();
 
-  BotMood get _botMood => (busy || transcribing) ? BotMood.focused : ((listening || recording) ? BotMood.listening : BotMood.idle);
+  BotMood get _botMood {
+    if (err.isNotEmpty) return err.startsWith('I did not hear') ? BotMood.confused : BotMood.sad;
+    if (busy || transcribing) return BotMood.thinking;
+    if (listening || recording) return BotMood.listening;
+    if (applied != null && applied!.isNotEmpty) return BotMood.sparkle;
+    return BotMood.idle;
+  }
 
   double _talk() {
     if (listening || recording) return level.clamp(0.0, 1.0).toDouble();
