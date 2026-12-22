@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'bot_head.dart';
+import 'led_text.dart';
 
 double _ease(double a, double b, double t) => a + (b - a) * t;
 
@@ -17,7 +18,9 @@ class NeoBotHead extends StatefulWidget {
   final String? Function()? timerOf;
   final Animation<double> presence;
   final bool appearing;
-  const NeoBotHead({super.key, required this.size, required this.presence, this.appearing = true, this.mood = BotMood.idle, this.look = Offset.zero, this.controller, this.talkOf, this.timerOf});
+  final LedText? led; // a message scrolling over the face
+  final DateTime? ledStart;
+  const NeoBotHead({super.key, this.led, this.ledStart, required this.size, required this.presence, this.appearing = true, this.mood = BotMood.idle, this.look = Offset.zero, this.controller, this.talkOf, this.timerOf});
   @override
   State<NeoBotHead> createState() => _NeoBotHeadState();
 }
@@ -28,6 +31,7 @@ class _NeoBotHeadState extends State<NeoBotHead> with SingleTickerProviderStateM
   final rnd = math.Random();
   double nextBlink = 3, blinkAt = -9, lastS = 0;
   String lastTimer = '';
+  double lmix = 0; // 0 = face, 1 = scrolling message
   double tmix = 0; // 0 = eyes, 1 = the running timer fills the face
   double sad = 0, angry = 0, think = 0, gmix = 0;
   BotMood glyph = BotMood.sparkle;
@@ -53,6 +57,9 @@ class _NeoBotHeadState extends State<NeoBotHead> with SingleTickerProviderStateM
         nextBlink = s + 3.5 + rnd.nextDouble() * 4.5;
       }
       // every expression value eases toward its goal, so nothing ever snaps
+      final lg = widget.led;
+      final ledOn = lg != null && widget.ledStart != null && DateTime.now().difference(widget.ledStart!).inMilliseconds / 1000 < lg.seconds;
+      lmix = lmix + ((ledOn ? 1.0 : 0.0) - lmix) * (1 - math.exp(-dt * 9));
       final tt = widget.timerOf?.call();
       if (tt != null) lastTimer = tt;
       tmix = tmix + ((tt != null ? 1.0 : 0.0) - tmix) * (1 - math.exp(-dt * 6));
@@ -336,6 +343,13 @@ class _NeoPainter extends CustomPainter {
       canvas.scale(k * (0.88 + 0.12 * tm));
       tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
       canvas.restore();
+    }
+    final lm = st.lmix.clamp(0.0, 1.0).toDouble();
+    if (lm > 0.02 && w.led != null && w.ledStart != null) {
+      // a scrolling LED message covers the face
+      final el = DateTime.now().difference(w.ledStart!).inMilliseconds / 1000;
+      canvas.drawRect(scr.outerRect, Paint()..color = const Color(0xFF050506).withOpacity(lm));
+      w.led!.paint(canvas, scr.outerRect.deflate(s * 0.03), el, eyeCol, alpha: lm, blur: s * 0.012);
     }
     canvas.restore();
     canvas.restore();

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'led_text.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -119,7 +120,9 @@ class BotHead extends StatefulWidget {
   final double Function()? talkOf; // mouth movement 0..1
   final String? Function()? timerOf; // running timer text, shown on the screen
   final bool calm; // no random hops, only slow small eye drifts
-  const BotHead({super.key, this.calm = false, this.timerOf, required this.size, this.mood = BotMood.idle, this.look = Offset.zero, this.dragging = false, this.walking = false, this.halo = false, this.controller, this.talkOf});
+  final LedText? led; // a message scrolling over the face
+  final DateTime? ledStart;
+  const BotHead({super.key, this.led, this.ledStart, this.calm = false, this.timerOf, required this.size, this.mood = BotMood.idle, this.look = Offset.zero, this.dragging = false, this.walking = false, this.halo = false, this.controller, this.talkOf});
   @override
   State<BotHead> createState() => _BotHeadState();
 }
@@ -202,6 +205,8 @@ class _BotHeadState extends State<BotHead> with SingleTickerProviderStateMixin {
             halo: w.halo,
             talkOf: w.talkOf,
             timerOf: w.timerOf,
+            led: w.led,
+            ledStart: w.ledStart,
             state: this,
           ),
         ),
@@ -232,7 +237,9 @@ class _BotPainter extends CustomPainter {
   final double Function()? talkOf;
   final String? Function()? timerOf;
   final _BotHeadState state;
-  _BotPainter({required this.clock, required this.mood, required this.look, required this.dragging, required this.walking, required this.halo, required this.talkOf, required this.timerOf, required this.state}) : super(repaint: clock);
+  final LedText? led;
+  final DateTime? ledStart;
+  _BotPainter({this.led, this.ledStart, required this.clock, required this.mood, required this.look, required this.dragging, required this.walking, required this.halo, required this.talkOf, required this.timerOf, required this.state}) : super(repaint: clock);
 
   Color _lt(Color c, double a) => Color.lerp(c, Colors.white, a)!;
   Color _dk(Color c, double a) => Color.lerp(c, Colors.black, a)!;
@@ -392,6 +399,13 @@ class _BotPainter extends CustomPainter {
       canvas.drawOval(Rect.fromCenter(center: Offset(73 + lookX * 0.4, 56), width: 8, height: 4.5), cp);
     }
 
+    if (led != null && ledStart != null) {
+      final el = DateTime.now().difference(ledStart!).inMilliseconds / 1000;
+      if (el < led!.seconds) {
+        led!.paint(canvas, const Rect.fromLTWH(24, 28, 52, 38), el, glow, alpha: (el / 0.25).clamp(0.0, 1.0).toDouble(), blur: 1.4);
+        return;
+      }
+    }
     if (act == BotAction.wink) {
       eye(exL, 14 * blink, 12);
       canvas.drawPath(Path()..moveTo(exR - 6.5, ey + 3)..quadraticBezierTo(exR, ey - 8, exR + 6.5, ey + 3), stroke..strokeWidth = 3.6);

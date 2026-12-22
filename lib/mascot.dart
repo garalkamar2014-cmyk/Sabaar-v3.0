@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'ai_panel.dart';
 import 'bot_head.dart';
 import 'neo_bot.dart';
+import 'led_text.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -36,6 +37,8 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
   BotMood? temp;
   Timer? tempTimer, bubbleTimer, tick;
   String? bubble;
+  LedText? led;
+  DateTime? ledStart;
   Offset look = Offset.zero;
   Duration moveDur = Duration.zero;
   Size area = Size.zero;
@@ -312,9 +315,24 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
       return;
     }
     lastUse = DateTime.now();
-    setState(() => bubble = text);
-    bubbleTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted) setState(() => bubble = null);
+    // the message scrolls over the face like an LED sign
+    LedText.make(text).then((l) {
+      if (!mounted || l == null) return;
+      bubbleTimer?.cancel();
+      lastUse = DateTime.now();
+      setState(() {
+        bubble = text;
+        led = l;
+        ledStart = DateTime.now();
+      });
+      bubbleTimer = Timer(Duration(milliseconds: (l.seconds * 1000).round() + 500), () {
+        if (mounted) {
+          setState(() {
+            bubble = null;
+            led = null;
+          });
+        }
+      });
     });
   }
 
@@ -547,7 +565,7 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     final mq = MediaQuery.of(context);
     pad = mq.padding;
     final Widget head = kNeo
-        ? NeoBotHead(size: _size, presence: pres, appearing: appearing, mood: mood, look: look, controller: ctrl, timerOf: _timerText, talkOf: _talk)
+        ? NeoBotHead(led: led, ledStart: ledStart, size: _size, presence: pres, appearing: appearing, mood: mood, look: look, controller: ctrl, timerOf: _timerText, talkOf: _talk)
         : SizedBox(
             width: _size,
             height: _size,
@@ -559,7 +577,7 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
                   final k = appearing ? Curves.easeOutBack.transform(pc) : Curves.easeInOutCubic.transform(pc);
                   return Opacity(opacity: (pc / 0.35).clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: 0.06 + 0.94 * k, child: child));
                 },
-                child: undark(BotHead(size: _size, mood: mood, look: look, dragging: dragging, walking: false, calm: true, controller: ctrl, timerOf: _timerText, talkOf: _talk)),
+                child: undark(BotHead(led: led, ledStart: ledStart, size: _size, mood: mood, look: look, dragging: dragging, walking: false, calm: true, controller: ctrl, timerOf: _timerText, talkOf: _talk)),
               ),
               PresenceDot(presence: pres, color: const Color(0xFF59D8B0)),
             ]),
@@ -570,29 +588,6 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
       final onRight = fx > 0.5;
       final dur = dragging || phys.isActive ? Duration.zero : moveDur;
       return Stack(clipBehavior: Clip.none, children: [
-        if (bubble != null)
-          AnimatedPositioned(
-            duration: dur,
-            curve: Curves.easeInOut,
-            left: onRight ? null : pos.dx + _size * 0.75,
-            right: onRight ? (c.maxWidth - pos.dx - _size * 0.25) : null,
-            top: pos.dy - 4,
-            child: IgnorePointer(
-              child: Material(
-                type: MaterialType.transparency,
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: c.maxWidth * 0.62),
-                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: C.cream,
-                    borderRadius: BorderRadius.circular(15),
-                    boxShadow: [BoxShadow(color: C.sh(34), blurRadius: 12, offset: const Offset(0, 4))],
-                  ),
-                  child: Text(bubble!, style: inter(11, w: FontWeight.w700, color: C.ink)),
-                ),
-              ),
-            ),
-          ),
         AnimatedPositioned(
           duration: dur,
           curve: Curves.easeInOut,
