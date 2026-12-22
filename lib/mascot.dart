@@ -58,8 +58,10 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
   AppState? _s;
   bool _hasLate = false;
   DateTime nextAuto = DateTime.now().add(const Duration(seconds: 14));
-  DateTime nextTip = DateTime.now().add(const Duration(seconds: 50));
-  DateTime nextWorry = DateTime.now().add(const Duration(seconds: 20));
+  // messages are rare: it mostly just shows expressions, and speaks only after you have been in the app a while
+  DateTime nextTip = DateTime.now().add(const Duration(minutes: 12));
+  DateTime nextWorry = DateTime.now().add(const Duration(minutes: 6));
+  DateTime nextEmote = DateTime.now().add(const Duration(seconds: 25));
   int tipIx = 0;
 
   // what happened in the app last time (to notice changes)
@@ -98,7 +100,7 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
       brain.lastTouch = DateTime.now();
       yawned = false;
       ctrl.play(BotAction.wave);
-      _say('Welcome back!');
+      _react(BotMood.happy, ms: 1800);
       nextAuto = DateTime.now().add(const Duration(seconds: 20));
     }
   }
@@ -108,7 +110,6 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     if (brain.screenSeq != seenScreenSeq) {
       seenScreenSeq = brain.screenSeq;
       final n = brain.screen;
-      if (n != null) Future.delayed(const Duration(milliseconds: 650), () => _comment(n));
     }
     if (mounted) setState(() {});
   }
@@ -248,10 +249,10 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     if (hidden) {
       // it only comes back for something worth saying
       if (now.isAfter(nextTip)) {
-        nextTip = now.add(Duration(seconds: 100 + rnd.nextInt(80)));
+        nextTip = now.add(Duration(minutes: 14 + rnd.nextInt(10)));
         _tip();
       } else if (_hasLate && now.isAfter(nextWorry)) {
-        nextWorry = now.add(Duration(seconds: 180 + rnd.nextInt(100)));
+        nextWorry = now.add(Duration(minutes: 40 + rnd.nextInt(20)));
         _readLate();
       }
     } else if (!dragging && temp == null && bubble == null) {
@@ -259,10 +260,16 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
         _hide();
       } else if (now.isAfter(nextTip)) {
         _tip();
-        nextTip = now.add(Duration(seconds: 100 + rnd.nextInt(80)));
+        nextTip = now.add(Duration(minutes: 14 + rnd.nextInt(10)));
       } else if (_hasLate && now.isAfter(nextWorry)) {
         _readLate();
-        nextWorry = now.add(Duration(seconds: 180 + rnd.nextInt(100)));
+        nextWorry = now.add(Duration(minutes: 40 + rnd.nextInt(20)));
+      } else if (now.isAfter(nextEmote)) {
+        // a small, natural expression now and then instead of words
+        nextEmote = now.add(Duration(seconds: 30 + rnd.nextInt(50)));
+        const pool = [BotMood.happy, BotMood.thinking, BotMood.sparkle, BotMood.shy, BotMood.happy, BotMood.joy];
+        _react(pool[rnd.nextInt(pool.length)], ms: 1600 + rnd.nextInt(1200));
+        if (rnd.nextInt(3) == 0) ctrl.play(rnd.nextBool() ? BotAction.wink : BotAction.nod);
       }
     }
     const asleep = false;
@@ -441,28 +448,23 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     final pays = s.invoices.fold<int>(0, (a, i) => a + i.payments.length);
     final projects = s.allProjects.where((p) => !p.trashed).length;
     final timer = s.runningTimer != null;
-    if (lastTab != null && lastTab != s.tab) _comment('tab${s.tab}');
     lastTab = s.tab;
     if (sDone != null) {
+      if (done > sDone! || pays > sPays! || projects > sProjects!) {
+        if (hidden || !appearing) _appear();
+      }
       if (done > sDone!) {
         ctrl.play(BotAction.celebrate);
         _react(BotMood.joy, ms: 2200);
-        _say('Nice work!');
       } else if (pays > sPays!) {
         _react(BotMood.money, ms: 3000);
-        _say('Payment received!');
       } else if (projects > sProjects!) {
         ctrl.play(BotAction.celebrate);
         _react(BotMood.sparkle, ms: 2600);
-        _say('New project!');
       } else if (tasks.length > sTasks!) {
         ctrl.play(BotAction.nod);
-        _say('New task added');
       } else if (tasks.length < sTasks! || projects < sProjects!) {
         ctrl.play(BotAction.shake);
-        _say('Removed');
-      } else if (timer && sTimer == false) {
-        _say('Timer is running');
       }
     }
     sDone = done;
@@ -481,7 +483,7 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
       final first = s.profile.name.trim().split(RegExp(r'\s+')).first;
       final base = h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
       ctrl.play(BotAction.giggle);
-      _say(first.isEmpty ? base : '$base $first', seconds: 5);
+      _react(BotMood.happy, ms: 1800);
     });
   }
 
@@ -532,7 +534,6 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     if (flips >= 6 && temp != BotMood.dizzy) {
       shakes.clear();
       _react(BotMood.dizzy, ms: 2600);
-      _say('Whoa, I am dizzy!');
     }
   }
 
@@ -603,7 +604,6 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
               lastUse = DateTime.now();
               HapticFeedback.mediumImpact();
               ctrl.play(BotAction.dance);
-              if (!kNeo) _say('Let us dance!');
             },
             onPanStart: (_) {
               lastUse = DateTime.now();
