@@ -450,15 +450,17 @@ class _BotPainter extends CustomPainter {
       case BotMood.focused:
         final tt = timerOf?.call();
         if (tt != null) {
-          // the running timer, shown on the screen with small focused eyes above it
-          for (final cx in [exL, exR]) {
-            canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, 37 + lookY * 0.5), width: 11, height: 4.6 * blink + 0.8), const Radius.circular(2.4)), fill);
-          }
+          // the running timer fills the screen in place of the eyes
           final tp = TextPainter(
-            text: TextSpan(text: tt, style: TextStyle(color: glow, fontSize: 15.5, fontWeight: FontWeight.w800, letterSpacing: 0.4, fontFeatures: const [FontFeature.tabularFigures()], shadows: [Shadow(color: glow.withOpacity(0.55), blurRadius: 6)])),
+            text: TextSpan(text: tt, style: TextStyle(color: glow, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 0.4, fontFeatures: const [FontFeature.tabularFigures()], shadows: [Shadow(color: glow.withOpacity(0.55), blurRadius: 6)])),
             textDirection: TextDirection.ltr,
           )..layout();
-          tp.paint(canvas, Offset(50 + lookX * 0.4 - tp.width / 2, 56 - tp.height / 2));
+          final fit = tp.width > 54 ? 54 / tp.width : 1.0;
+          canvas.save();
+          canvas.translate(50 + lookX * 0.4, 49 + lookY * 0.3);
+          canvas.scale(fit);
+          tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+          canvas.restore();
           break;
         }
         for (final cx in [exL, exR]) {

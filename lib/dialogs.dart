@@ -441,6 +441,34 @@ class _DatePanel extends StatefulWidget {
 class _DatePanelState extends State<_DatePanel> {
   late int month = widget.initial.month;
   late int year = widget.initial.year;
+  int mode = 0; // 0 days, 1 months, 2 years
+
+  /// Month and year choices as a grid of pills, shown in place of the days.
+  Widget _grid(List<String> items, int selected, void Function(int) onPick) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (int i = 0; i < items.length; i++)
+          LayoutBuilder(builder: (_, __) {
+            final on = i == selected;
+            return GestureDetector(
+              onTap: () {
+                tick();
+                onPick(i);
+              },
+              child: Container(
+                width: (MediaQuery.of(context).size.width - 28 - 44 - 16) / 3 - 0.5,
+                height: kNeo ? 54 : 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: on ? C.selFill : C.popupCell, borderRadius: BorderRadius.circular(kNeo ? 27 : 16)),
+                child: Text(items[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(kNeo ? 13 : 12, w: on ? FontWeight.w700 : (kNeo ? FontWeight.w300 : FontWeight.w600), color: on ? C.onSel : C.popupInk)),
+              ),
+            );
+          }),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -456,23 +484,34 @@ class _DatePanelState extends State<_DatePanel> {
         Text(widget.title, style: inter(24, w: FontWeight.w300)),
         const SizedBox(height: 18),
         Row(children: [
-          PopupMenuButton<int>(
-            onSelected: (m) => setState(() => month = m),
-            itemBuilder: (_) => [
-              for (int i = 0; i < 12; i++) PopupMenuItem(value: i + 1, child: Text(monthFull[i], style: inter(12, w: FontWeight.w600))),
-            ],
-            child: Pill(monthFull[month - 1], bg: C.dark, size: 11, hPad: 22),
+          GestureDetector(
+            onTap: () {
+              tick();
+              setState(() => mode = mode == 1 ? 0 : 1);
+            },
+            child: Pill(monthFull[month - 1], bg: mode == 1 ? C.selFill : C.dark, fg: mode == 1 ? C.onSel : Colors.white, size: 11, hPad: 22),
           ),
           const SizedBox(width: 10),
-          PopupMenuButton<int>(
-            onSelected: (y) => setState(() => year = y),
-            itemBuilder: (_) => [
-              for (int i = 0; i < 9; i++) PopupMenuItem(value: y0 + i, child: Text('${y0 + i}', style: inter(12, w: FontWeight.w600))),
-            ],
-            child: Pill('$year', bg: C.lime, fg: C.navy, size: 11, hPad: 28),
+          GestureDetector(
+            onTap: () {
+              tick();
+              setState(() => mode = mode == 2 ? 0 : 2);
+            },
+            child: Pill('$year', bg: mode == 2 ? C.selFill : C.lime, fg: mode == 2 ? C.onSel : C.navy, size: 11, hPad: 28),
           ),
         ]),
         const SizedBox(height: 18),
+        if (mode == 1)
+          _grid([for (int i = 0; i < 12; i++) monthFull[i]], month - 1, (i) => setState(() {
+                month = i + 1;
+                mode = 0;
+              }))
+        else if (mode == 2)
+          _grid([for (int i = 0; i < 9; i++) '${y0 + i}'], year - y0, (i) => setState(() {
+                year = y0 + i;
+                mode = 0;
+              }))
+        else ...[
         Row(children: [
           for (final d in wd) Expanded(child: Center(child: Text(d, style: inter(11, w: FontWeight.w300, color: C.popupInk)))),
         ]),
@@ -483,6 +522,7 @@ class _DatePanelState extends State<_DatePanel> {
           Row(children: [
             for (int c = 0; c < 7; c++) Expanded(child: _cell(r * 7 + c - first + 1, days)),
           ]),
+        ],
         if (widget.withDots) ...[
           const SizedBox(height: 14),
           Container(height: 1, color: C.popupInk.withOpacity(0.25)),

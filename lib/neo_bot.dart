@@ -27,6 +27,8 @@ class _NeoBotHeadState extends State<NeoBotHead> with SingleTickerProviderStateM
   final ValueNotifier<double> clock = ValueNotifier(0);
   final rnd = math.Random();
   double nextBlink = 3, blinkAt = -9, lastS = 0;
+  String lastTimer = '';
+  double tmix = 0; // 0 = eyes, 1 = the running timer fills the face
   double open = 1, happy = 0, worry = 0, wide = 1, tall = 1, glow = 1, love = 0, dizzy = 0;
   Offset cur = Offset.zero;
   BotAction action = BotAction.none;
@@ -49,6 +51,9 @@ class _NeoBotHeadState extends State<NeoBotHead> with SingleTickerProviderStateM
         nextBlink = s + 3.5 + rnd.nextDouble() * 4.5;
       }
       // every expression value eases toward its goal, so nothing ever snaps
+      final tt = widget.timerOf?.call();
+      if (tt != null) lastTimer = tt;
+      tmix = tmix + ((tt != null ? 1.0 : 0.0) - tmix) * (1 - math.exp(-dt * 6));
       final m = widget.mood;
       double g(double v, double goal, double rate) => v + (goal - v) * (1 - math.exp(-dt * rate));
       open = g(open, m == BotMood.sleepy ? 0.32 : (m == BotMood.focused ? 0.62 : (m == BotMood.surprised ? 1.18 : (m == BotMood.listening ? 1.08 : 1))), 5);
@@ -210,14 +215,14 @@ class _NeoPainter extends CustomPainter {
       ..close();
     canvas.drawPath(gl, Paint()..color = Colors.white.withOpacity(0.035));
     // eyes
-    final timer = w.timerOf?.call();
-    final eyeY = timer != null ? -s * 0.035 : 0.0 + lookY * s * 0.02;
+    final eyeY = lookY * s * 0.02;
+    final tm = st.tmix.clamp(0.0, 1.0).toDouble();
     final blinkP = ((t - st.blinkAt) / 0.16);
     final blink = (blinkP >= 0 && blinkP < 1) ? 1 - math.sin(blinkP * math.pi) : 1.0;
     final hp = (st.happy + happyBoost).clamp(0.0, 1.0).toDouble();
     final base = s * 0.2;
     for (final sd in [-1, 1]) {
-      var h = base * st.open * openMul * blink * eyeOpen * (1 + 0.12 * talk);
+      var h = base * st.open * openMul * blink * eyeOpen * (1 + 0.12 * talk) * (1 - tm);
       if (sd == -1) h *= (1 - 0.88 * winkL);
       if (st.dizzy > 0.01) h *= 1 + 0.35 * st.dizzy * math.sin(t * 9 + sd * 1.6);
       final ew = s * 0.105 * st.wide;
@@ -228,7 +233,7 @@ class _NeoPainter extends CustomPainter {
       canvas.translate(ex, ey);
       canvas.rotate(ang);
       final glow = Paint()..color = eyeCol.withOpacity(0.55 + 0.15 * talk)..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.04);
-      if (hp < 0.98 && h > 0.5) {
+      if (tm < 0.97 && hp < 0.98 && h > 0.5) {
         final r = Rect.fromCenter(center: Offset.zero, width: ew, height: math.max(h, ew * 0.5));
         final rr = RRect.fromRectAndRadius(r, Radius.circular(ew / 2));
         canvas.saveLayer(null, Paint()..color = Colors.white.withOpacity(1 - hp));
@@ -237,7 +242,7 @@ class _NeoPainter extends CustomPainter {
         canvas.drawRRect(rr.deflate(ew * 0.18), Paint()..color = Colors.white.withOpacity(0.30));
         canvas.restore();
       }
-      if (hp > 0.02) {
+      if (hp > 0.02 && tm < 0.5) {
         // happy: the eye turns into a soft arch
         final aw = ew * 0.95;
         final path = Path()
@@ -248,12 +253,18 @@ class _NeoPainter extends CustomPainter {
       }
       canvas.restore();
     }
-    if (timer != null) {
+    if (tm > 0.02 && st.lastTimer.isNotEmpty) {
+      // the running timer takes the place of the eyes
       final tp = TextPainter(
-        text: TextSpan(text: timer, style: TextStyle(fontSize: s * 0.095, fontWeight: FontWeight.w600, color: eyeCol.withOpacity(0.85), letterSpacing: 0.6, fontFeatures: const [ui.FontFeature.tabularFigures()])),
+        text: TextSpan(text: st.lastTimer, style: TextStyle(fontSize: s * 0.2, fontWeight: FontWeight.w700, color: eyeCol.withOpacity(tm), letterSpacing: 1, fontFeatures: const [ui.FontFeature.tabularFigures()], shadows: [Shadow(color: eyeCol.withOpacity(0.65 * tm), blurRadius: s * 0.05)])),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(-tp.width / 2, s * 0.09));
+      final maxW = (bw - s * 0.2);
+      final k = tp.width > maxW ? maxW / tp.width : 1.0;
+      canvas.save();
+      canvas.scale(k * (0.88 + 0.12 * tm));
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      canvas.restore();
     }
     canvas.restore();
     canvas.restore();

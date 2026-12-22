@@ -82,6 +82,7 @@ class SabaarApp extends StatelessWidget {
           fontFamily: lang == 'ar' ? 'BalooBhaijaan2' : 'Inter',
           fontFamilyFallback: const ['BalooBhaijaan2'],
           scaffoldBackgroundColor: C.bg,
+          snackBarTheme: SnackBarThemeData(backgroundColor: C.popup, contentTextStyle: TextStyle(color: C.popupInk, fontSize: 13, fontWeight: FontWeight.w600), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
           colorScheme: ColorScheme.fromSeed(seedColor: C.navy),
         ),
         home: const SplashScreen(),
