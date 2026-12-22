@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 /// Works for any script (Arabic too) because the letters are rendered once and sampled into dots.
 class LedText {
   static const rows = 9, cols = 26;
-  static const speed = 13.0; // dots per second
+  static const speed = 24.0; // dots per second
   final int w;
   final Uint8List on;
   final bool rtl;

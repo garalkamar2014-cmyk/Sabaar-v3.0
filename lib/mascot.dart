@@ -121,67 +121,60 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
   // (English, Arabic) funny lines per screen
   static const Map<String, List<(String, String)>> _jokes = {
     'tab0': [
-      ('Ah, the Today screen. Facts only, no excuses.', 'شاشة النهارده. حقائق بس، من غير أعذار.'),
-      ('Let us see what future-you left for today-you.', 'نشوق بقا اللي انت سايبه من امبارح.'),
-      ('Today: where good intentions meet deadlines.', 'النهارده: حيث تقابل النوايا الحسنة الديدلاين.'),
-      ('Coffee first, tasks second. Maybe.', 'القهوة الأول، الشغل بعدين. يمكن.'),
+      ('Facts only. No excuses.', 'حقائق بس. من غير أعذار.'),
+      ('Hello, future-you!', 'أهلاً يا نفسي في المستقبل!'),
+      ('Coffee first. Maybe.', 'القهوة الأول. يمكن.'),
     ],
     'tab1': [
-      ('Projects! Look at all this beautiful work.', 'المشاريع! بص كل الشغل الحلو ده.'),
-      ('So many projects. Is any of them yours? Kidding.', 'مشاريع كتير أوي. أنا بهزر طبعاً.'),
-      ('Each of these is a tiny pile of adventures.', 'كل مشروع هنا كوم مغامرات صغير.'),
-      ('Pssst. Finish one before starting another!', 'إخلص واحد قبل ما تبدأ في التاني!'),
+      ('So much beautiful work!', 'شغل حلو أوي!'),
+      ('Finish one first!', 'إخلص واحد الأول!'),
+      ('Tiny piles of adventure.', 'أكوام مغامرات صغيرة.'),
     ],
     'tab2': [
-      ('Invoices! My favorite kind of paperwork.', 'الفواتير! نوعي المفضل من الورق.'),
-      ('Money talk. I will pretend not to listen.', 'كلام فلوس. هعمل نفسي مش سامع.'),
-      ('Remember: work done is not money received.', 'افتكر: الشغل اللي خلص مش هو الفلوس اللي وصلت.'),
-      ('Chasing late payers? I will bring the cape.', 'بتجري ورا المتأخرين؟ أنا هجيب الكاب.'),
+      ('My favorite paperwork!', 'ورقي المفضل!'),
+      ('Money talk. I did not hear.', 'كلام فلوس. مسمعتش.'),
+      ('Done is not paid.', 'الشغل خلص مش يعني اتدفع.'),
     ],
     'project': [
-      ('Peeking into a project. I will be quiet. Promise.', 'بدخل مشروع. هسكت. وعد.'),
-      ('Tasks everywhere! Pick one and crush it.', 'مهام في كل حتة! اختار واحدة وإفرمها.'),
-      ('Is that a deadline I smell?', 'هو ده ريحة ديدلاين؟'),
-      ('Add hours, add tasks, add snacks.', 'ضيف ساعات، ضيف مهام، ضيف سناكس.'),
+      ('Quiet. Promise.', 'هسكت. وعد.'),
+      ('Pick one. Crush it.', 'اختار واحدة وإفرمها.'),
+      ('I smell a deadline.', 'ريحة ديدلاين.'),
     ],
     'settings': [
-      ('Settings. Where tiny switches make big changes.', 'الإعدادات. حيث أزرار صغيرة تعمل تغييرات كبيرة.'),
-      ('Do not touch anything red. Kidding. Maybe.', 'متلمسش حاجة حمرا. بهزر. يمكن.'),
-      ('Try the new colors! I look great in all of them.', 'جرب الألوان! أنا حلو في كلهم.'),
+      ('Tiny switches, big changes.', 'أزرار صغيرة، تغييرات كبيرة.'),
+      ('Nothing red. Maybe.', 'متلمسش الأحمر. يمكن.'),
     ],
     'profile': [
-      ('Your profile. Looking sharp, Creative Director!', 'ملفك الشخصي. شكلك شيك يا مدير!'),
-      ('Upload your CV. Future clients will thank you.', 'ارفع السيرة الذاتية. عملاء المستقبل هيشكروك.'),
-      ('Is this your good side? It is all good.', 'ده أحسن جانب ليك؟ كله حلو.'),
+      ('Looking sharp, boss!', 'شكلك شيك يا مدير!'),
+      ('Add your CV!', 'ضيف سيرتك الذاتية!'),
     ],
     'reports': [
-      ('Charts! I love charts. Look at them go.', 'رسومات! بحب الرسومات. بصلها وهي بتتحرك.'),
-      ('Numbers do not lie. They just exaggerate sometimes.', 'الأرقام مبتكدبش. بس أحياناً بتبالغ.'),
-      ('Is that a growth curve I see? Be still my heart.', 'ده منحنى نمو؟ قلبي يا ناس.'),
+      ('I love charts!', 'بحب الرسومات!'),
+      ('Is that growth? Wow.', 'ده نمو؟ يا سلام.'),
     ],
     'spaces': [
-      ('Spaces. Like rooms for your work.', 'المساحات. زي أوض لشغلك.'),
-      ('Which space today? Choose wisely.', 'أنهي مساحة النهارده؟ اختار بحكمة.'),
+      ('Rooms for your work.', 'أوض لشغلك.'),
+      ('Which space today?', 'أنهي مساحة النهارده؟'),
     ],
     'search': [
-      ('Lost something? I am great at finding things. Not.', 'ضيعت حاجة؟ أنا شاطر في اللقى. مش أوي.'),
-      ('Type it, I will pretend I helped.', 'اكتب وأنا هعمل إني ساعدت.'),
+      ('Type it. I will cheer.', 'اكتب وأنا هشجعك.'),
+      ('Lost something?', 'ضيعت حاجة؟'),
     ],
     'backup': [
-      ('Backups! Smart. Future-you says thank you.', 'نسخ احتياطي! ذكي. نفسك في المستقبل بتشكرك.'),
-      ('Save your work. Computers love to betray.', 'احفظ شغلك. الأجهزة بتحب تخون.'),
+      ('Smart. Back it up!', 'ذكي. احفظ نسخة!'),
+      ('Computers love to betray.', 'الأجهزة بتحب تخون.'),
     ],
     'trash': [
-      ('The trash. Where projects go to dream.', 'سلة المحذوفات. حيث تحلم المشاريع.'),
-      ('Everything here can still be saved. Rescue time!', 'كل حاجة هنا ممكن تتنقذ. وقت الإنقاذ!'),
+      ('Rescue time!', 'وقت الإنقاذ!'),
+      ('Projects dream here.', 'المشاريع بتحلم هنا.'),
     ],
     'clients': [
-      ('Clients! The people who pay for my snacks.', 'العملاء! الناس اللي بتدفع تمن سناكسي.'),
-      ('Be nice to clients. They sign the invoices.', 'كن لطيف مع العملاء. هما اللي بيدفعوا.'),
+      ('They pay my snacks!', 'دول بيدفعوا سناكسي!'),
+      ('Be nice. They pay.', 'كن لطيف. هما بيدفعوا.'),
     ],
     'page': [
-      ('Ooh, a new page. What is in here?', 'أوه، صفحة جديدة. إيه اللي جواها؟'),
-      ('Exploring? I am coming with you!', 'بتستكشف؟ أنا جاي معاك!'),
+      ('A new page!', 'صفحة جديدة!'),
+      ('I am coming too!', 'أنا جاي معاك!'),
     ],
   };
 
@@ -316,7 +309,7 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     }
     lastUse = DateTime.now();
     // the message scrolls over the face like an LED sign
-    LedText.make(text).then((l) {
+    LedText.make(tr(text)).then((l) {
       if (!mounted || l == null) return;
       bubbleTimer?.cancel();
       lastUse = DateTime.now();
@@ -376,8 +369,8 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
         final days = s.today.difference(dayOf(i.due)).inDays;
         final amount = '${money(i.balance)} ${i.cur}';
         lines.add(ar
-            ? 'فاتورة ${i.code} · $who · $amount · متأخرة منذ ${arCount(days, 'يوم', 'يومين', 'أيام', 'يوماً')}'
-            : 'Invoice ${i.code} · $who · $amount · $days ${days == 1 ? 'day' : 'days'} late');
+            ? '$who · $amount · متأخرة $days يوم'
+            : '$who · $amount · ${days}d late');
       }
       if (inv.length > 3) lines.add(ar ? 'و ${inv.length - 3} فواتير أخرى' : '+ ${inv.length - 3} more invoices');
     }
@@ -389,13 +382,13 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
       }
     }
     if (lines.isEmpty) return;
-    _react(lines.length >= 3 ? BotMood.angry : BotMood.worried, ms: 3600 * lines.length + 600);
+    _react(lines.length >= 3 ? BotMood.angry : BotMood.worried, ms: 5200 * lines.length + 600);
     var delay = 0;
     for (final l in lines) {
       _readTimers.add(Timer(Duration(milliseconds: delay), () {
         if (mounted) _say(l, seconds: 4);
       }));
-      delay += 3600;
+      delay += 5200;
     }
   }
 
@@ -405,23 +398,22 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     final todays = s.projects.expand((p) => p.tasks).where((t) => !t.done && dayOf(t.due) == s.today).length;
     final lateInv = s.overdue.length;
     final tips = <String>[
-      'Tap me to talk',
-      'Drag me anywhere',
-      if (!kNeo) 'Long-press to see me dance',
-      if (todays > 0) 'Tasks due today: $todays',
+      'Tap to talk',
+      'Drag me!',
+      if (!kNeo) 'Long-press: dance',
+      if (todays > 0) 'Due today: $todays',
       if (lateInv > 0) 'Late invoices: $lateInv',
-      'Throw me across the screen!',
+      'Throw me!',
     ];
     const funny = <(String, String)>[
-      ('Drink some water. I cannot, I am a robot.', 'اشرب مياه. أنا مقدرش، أنا روبوت.'),
-      ('Fun fact: tasks do not finish themselves.', 'معلومة: المهام مبتخلصش لوحدها.'),
-      ('Stretch your back. I will wait. I have time.', 'مد ضهرك. هستنى. معايا وقت.'),
-      ('I work for cables and good vibes.', 'أنا بشتغل بالكابلات والطاقة الإيجابية.'),
-      ('If you ignore the deadline, it gets angrier.', 'لو تجاهلت الديدلاين بيزعل أكتر.'),
-      ('Plot twist: the invoice will not send itself.', 'مفاجأة: الفاتورة مش هتتبعت لوحدها.'),
-      ('Cactus tip: stay sharp, drink little, bloom late.', 'نصيحة صبار: خليك حاد، واشرب قليل، وازدهر متأخر.'),
-      ('My name is Sabaar Jr. Nice to meet you!', 'اسمي صبّار الصغير. تشرفت بيك!'),
-      ('I was told there would be snacks.', 'قالولي هيكون في سناكس.'),
+      ('Drink water. I cannot.', 'اشرب مياه. أنا مقدرش.'),
+      ('Tasks do not finish themselves.', 'المهام مبتخلصش لوحدها.'),
+      ('Stretch your back!', 'مد ضهرك!'),
+      ('Deadlines get angrier.', 'الديدلاين بيزعل أكتر.'),
+      ('Invoices do not send themselves.', 'الفواتير مبتتبعتش لوحدها.'),
+      ('Stay sharp. Bloom late.', 'خليك حاد. وازدهر متأخر.'),
+      ('I am Sabaar Jr.!', 'أنا صبّار الصغير!'),
+      ('Where are the snacks?', 'فين السناكس؟'),
     ];
     final nd = Nudges.compute(s);
     if (nd.isNotEmpty && tipIx % 3 == 1) {
