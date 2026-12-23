@@ -256,8 +256,8 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
         _readLate();
       }
     } else if (!dragging && temp == null && bubble == null) {
-      if (now.difference(lastUse).inSeconds >= 50) {
-        _hide();
+      if (_asleep) {
+        // sleeping: nothing happens until you touch the screen
       } else if (now.isAfter(nextTip)) {
         _tip();
         nextTip = now.add(Duration(minutes: 14 + rnd.nextInt(10)));
@@ -272,7 +272,19 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
         if (rnd.nextInt(3) == 0) ctrl.play(rnd.nextBool() ? BotAction.wink : BotAction.nod);
       }
     }
-    const asleep = false;
+    // no touching or using for 50 s: a yawn; at 60 s: it falls asleep until the next touch
+    final last = brain.lastTouch.isAfter(lastUse) ? brain.lastTouch : lastUse;
+    final idle = now.difference(last).inSeconds;
+    if (idle < 2) yawned = false;
+    if (idle >= 50 && !yawned && !hidden && !dragging && bubble == null) {
+      yawned = true;
+      ctrl.play(BotAction.yawn);
+    }
+    final asleep = idle >= 60 && !dragging;
+    if (_asleep && !asleep && !hidden) {
+      ctrl.play(BotAction.nod);
+      _react(BotMood.surprised, ms: 900);
+    }
     if (changed || asleep != _asleep) {
       _asleep = asleep;
       setState(() {});
