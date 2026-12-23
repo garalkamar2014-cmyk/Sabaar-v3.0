@@ -58,7 +58,7 @@ List<Widget> neoHomeTop(BuildContext context, AppState s) {
               margin: const EdgeInsets.symmetric(horizontal: 5),
               alignment: Alignment.bottomCenter,
               decoration: BoxDecoration(color: _ink.withOpacity(0.10), borderRadius: BorderRadius.circular(26)),
-              child: Container(height: 22 + 74 * f, decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(26))),
+              child: Container(height: f <= 0 ? 0 : 16 + 80 * f, decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(26))),
             ),
           ),
         ]),

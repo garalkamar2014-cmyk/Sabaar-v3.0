@@ -61,6 +61,19 @@ class Notifier {
   /// the notification is scheduled at that exact moment.
   static tz.TZDateTime _z(int y, int mo, int d, int h, int mi) => tz.TZDateTime.from(DateTime(y, mo, d, h, mi), tz.UTC);
 
+  /// keeps a task name's own direction inside a line of another direction
+  static String _iso(String s) => '\u2068$s\u2069';
+  static String _h(String s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  static String _b(String s) => '<b>${_h(s)}</b>';
+
+  /// a list line: a bullet on the reading side, the name isolated so mixed Arabic and English never scramble
+  static String _li(bool ar, String name, [String extra = '']) => '${ar ? '\u200F' : '\u200E'}•  ${_h(_iso(name))}${extra.isEmpty ? '' : '  ·  ${_h(_iso(extra))}'}';
+
+  static StyleInformation _style(String title, String body, List<String>? lines, String? summary) {
+    if (lines == null || lines.isEmpty) return BigTextStyleInformation(body);
+    return InboxStyleInformation(lines, htmlFormatLines: true, contentTitle: title, summaryText: summary);
+  }
+
   static int _taskId(String id) => 100000 + (id.hashCode & 0x7FFFF);
 
   static bool _same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
@@ -72,7 +85,7 @@ class Notifier {
     } catch (_) {}
   }
 
-  static Future<void> _at(int id, tz.TZDateTime when, String title, String body, String channel, String channelName, {String? payload}) async {
+  static Future<void> _at(int id, tz.TZDateTime when, String title, String body, String channel, String channelName, {String? payload, List<String>? lines, String? summary}) async {
     if (when.isBefore(tz.TZDateTime.now(tz.UTC).add(const Duration(seconds: 5)))) return;
     final alarm = channel == 'task_alarm';
     final details = NotificationDetails(
@@ -90,7 +103,7 @@ class Notifier {
         icon: 'ic_stat_sabaar',
         largeIcon: const DrawableResourceAndroidBitmap('notif_large'),
         color: const Color(0xFF1F2E4D),
-        styleInformation: BigTextStyleInformation(body),
+        styleInformation: _style(title, body, lines, summary),
       ),
     );
     for (final mode in [AndroidScheduleMode.exactAllowWhileIdle, AndroidScheduleMode.inexactAllowWhileIdle]) {
@@ -143,6 +156,57 @@ class Notifier {
     return out.join('\n');
   }
 
+  static String _liveSig = '';
+
+  /// A pinned notification with a live counter for the running timer (the counter runs on the phone itself,
+  /// so it keeps counting with the app closed). Removed when the timer stops.
+  static Future<void> liveTimer(AppState s, {bool force = false}) async {
+    if (!_ready) return;
+    try {
+      final r = s.runningTimer;
+      final sig = r == null ? '' : '${r.t.id}|${r.t.timerStart?.millisecondsSinceEpoch}|${r.t.name}|${r.p.name}|$kLang';
+      if (!force && sig == _liveSig) return;
+      _liveSig = sig;
+      if (r == null) {
+        await _p.cancel(7000);
+        return;
+      }
+      final ar = kLang == 'ar';
+      final started = DateTime.now().millisecondsSinceEpoch - r.t.elapsedMs;
+      await _p.show(
+        7000,
+        r.t.name,
+        ar ? 'المؤقت يعمل  ·  ${r.p.name}' : 'Timer running  ·  ${r.p.name}',
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'timer_live',
+            ar ? 'المؤقت الجاري' : 'Running timer',
+            channelDescription: ar ? 'عدّاد مثبّت أثناء عمل المؤقت' : 'A pinned counter while a timer is running',
+            importance: Importance.low,
+            priority: Priority.low,
+            ongoing: true,
+            autoCancel: false,
+            onlyAlertOnce: true,
+            playSound: false,
+            enableVibration: false,
+            showWhen: true,
+            usesChronometer: true,
+            when: started,
+            category: AndroidNotificationCategory.status,
+            visibility: NotificationVisibility.public,
+            icon: 'ic_stat_sabaar',
+            largeIcon: const DrawableResourceAndroidBitmap('notif_large'),
+            color: const Color(0xFF3D63FF),
+            colorized: false,
+            subText: ar ? 'صبار' : 'Sabaar',
+          ),
+        ),
+      );
+    } catch (e) {
+      lastError = '$e';
+    }
+  }
+
   static Timer? _debounce;
   static String _lastSig = '';
 
@@ -150,6 +214,7 @@ class Notifier {
   /// something that affects them changed - so taps and scrolling are never slowed down.
   static void sync(AppState s) {
     if (!_ready) return;
+    liveTimer(s); // instant, no waiting
     final sig = StringBuffer('${Reminders.i.sig}|${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}${s.notifInvoices}${s.notifLate}|');
     for (final p in s.allProjects) {
       if (p.trashed) continue;
@@ -208,24 +273,8 @@ class Notifier {
       }
     }
 
-    // a running task timer: remind every hour that it is still counting
-    for (final e in all) {
-      final st = e.t.timerStart;
-      if (st == null) continue;
-      for (int k = 1; k <= 24; k++) {
-        final at = st.add(Duration(hours: k));
-        final base = '${e.t.name}  ·  ${e.p.name}';
-        await _at(
-          5000 + k,
-          _z(at.year, at.month, at.day, at.hour, at.minute),
-          ar ? 'المؤقت يعمل' : 'Timer is running',
-          ar ? '$base\nمضى ${arCount(k, 'ساعة', 'ساعتان', 'ساعات', 'ساعة')} على بدء العمل. أنهِ المؤقت عند الانتهاء.' : '$base\n$k ${k == 1 ? 'hour' : 'hours'} counted so far. Finish the timer when you stop.',
-          'task_timer',
-          ar ? 'مؤقت المهام' : 'Task timer',
-        );
-      }
-      break;
-    }
+    // the running timer lives in one pinned notification with its own live counter
+    await liveTimer(s, force: true);
 
     // reminders set on single tasks
     if (s.notifTasks) {
@@ -263,42 +312,46 @@ class Notifier {
         final due = all.where((e) => !e.t.done && _same(e.t.due, day)).toList();
         if (due.isNotEmpty || (late > 0 && !s.notifLate)) {
           final lines = <String>[
-            for (final e in due.take(5)) '• ${e.t.name}${e.t.timeMin == null ? '' : '  ·  ${fmtTime(e.t.timeMin!)}'}',
+            for (final e in due.take(6)) _li(ar, e.t.name, e.t.timeMin == null ? '' : fmtTime(e.t.timeMin!)),
           ];
-          if (due.length > 5) lines.add(ar ? '+ ${due.length - 5} أخرى' : '+ ${due.length - 5} more');
-          if (late > 0 && !s.notifLate) lines.add(ar ? 'متأخرة: $late' : 'Overdue: $late');
+          if (due.length > 6) lines.add(ar ? '+ ${due.length - 6} أخرى' : '+ ${due.length - 6} more');
+          if (late > 0 && !s.notifLate) lines.add(_b(ar ? 'متأخرة: $late' : 'Overdue: $late'));
           final title = due.isEmpty
               ? (ar ? 'مهام متأخرة' : 'Overdue tasks')
               : (ar ? 'مهام اليوم (${due.length})' : 'Today: ${due.length} ${due.length == 1 ? 'task' : 'tasks'}');
+          final first = due.isEmpty ? '' : due.take(2).map((e) => _iso(e.t.name)).join('  ·  ');
           final m = s.notifMorningMin;
-          await _at(1000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, lines.join('\n'), 'daily_summary',
-              ar ? 'الملخص اليومي' : 'Daily summary');
+          await _at(1000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, first.isEmpty ? lines.join('\n') : first, 'daily_summary',
+              ar ? 'الملخص اليومي' : 'Daily summary',
+              lines: lines, summary: ar ? 'صبار' : 'Sabaar');
         }
       }
 
       if (s.notifEvening) {
         String title = ar ? 'ملخص اليوم' : "Today's summary";
         String body;
+        List<String>? eveLines;
         if (k == 0) {
           final done = all.where((e) => e.t.done && e.t.doneAt != null && _same(e.t.doneAt!, today)).toList();
           final left = all.where((e) => !e.t.done && !e.t.due.isAfter(today)).length;
           if (done.isEmpty && left == 0) {
             body = ar ? 'لا توجد مهام مجدولة اليوم. مساءً سعيداً!' : 'Nothing planned today. Enjoy your evening!';
           } else {
-            final lines = <String>[
-              ar ? 'المنجز: ${done.length}' : 'Done: ${done.length}',
-              for (final e in done.take(4)) '✓ ${e.t.name}',
+            eveLines = <String>[
+              _b(ar ? 'المنجز: ${done.length}' : 'Done: ${done.length}'),
+              for (final e in done.take(4)) '${ar ? '\u200F' : '\u200E'}✓  ${_h(_iso(e.t.name))}',
               if (done.length > 4) (ar ? '+ ${done.length - 4} أخرى' : '+ ${done.length - 4} more'),
-              ar ? 'المتبقي: $left' : 'Left: $left',
+              _b(ar ? 'المتبقي: $left' : 'Left: $left'),
             ];
-            body = lines.join('\n');
+            body = ar ? 'المنجز ${done.length}  ·  المتبقي $left' : 'Done ${done.length}  ·  Left $left';
           }
         } else {
           body = ar ? 'افتح صبار لمراجعة ما أنجزته اليوم.' : 'Open Sabaar to review what you got done today.';
         }
         final m = s.notifEveningMin;
         await _at(2000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'daily_summary',
-            ar ? 'الملخص اليومي' : 'Daily summary');
+            ar ? 'الملخص اليومي' : 'Daily summary',
+            lines: eveLines, summary: ar ? 'صبار' : 'Sabaar');
       }
     }
   }
@@ -318,21 +371,27 @@ class Notifier {
     int ago(DateTime d) => day.difference(DateTime(d.year, d.month, d.day)).inDays;
     String when(int n) => ar ? 'منذ ${arCount(n, 'يوم', 'يومين', 'أيام', 'يوماً')}' : (n == 1 ? '1 day late' : '$n days late');
     final lines = <String>[];
-    for (final e in tasks.take(4)) {
-      lines.add('• ${e.t.name}  ·  ${when(ago(e.t.due))}');
+    if (tasks.isNotEmpty) {
+      lines.add(_b(ar ? 'مهام متأخرة  ·  ${tasks.length}' : 'Late tasks  ·  ${tasks.length}'));
+      for (final e in tasks.take(4)) {
+        lines.add(_li(ar, e.t.name, when(ago(e.t.due))));
+      }
+      if (tasks.length > 4) lines.add(ar ? '+ ${tasks.length - 4} أخرى' : '+ ${tasks.length - 4} more');
     }
-    if (tasks.length > 4) lines.add(ar ? '+ ${arCount(tasks.length - 4, 'مهمة أخرى', 'مهمتان أخريان', 'مهام أخرى', 'مهمة أخرى')}' : '+ ${tasks.length - 4} more tasks');
-    for (final inv in invs.take(3)) {
-      final pr = s.project(inv.projectId);
-      lines.add('• ${inv.code}  ·  ${pr?.name ?? ''}  ·  ${money(inv.balance)} ${inv.cur}');
+    if (invs.isNotEmpty) {
+      lines.add(_b(ar ? 'فواتير متأخرة  ·  ${invs.length}' : 'Overdue invoices  ·  ${invs.length}'));
+      for (final inv in invs.take(3)) {
+        final pr = s.project(inv.projectId);
+        lines.add(_li(ar, '${inv.code}  ${pr?.name ?? ''}', '${money(inv.balance)} ${inv.cur}'));
+      }
+      if (invs.length > 3) lines.add(ar ? '+ ${invs.length - 3} أخرى' : '+ ${invs.length - 3} more');
     }
-    if (invs.length > 3) lines.add(ar ? '+ ${arCount(invs.length - 3, 'فاتورة أخرى', 'فاتورتان أخريان', 'فواتير أخرى', 'فاتورة أخرى')}' : '+ ${invs.length - 3} more invoices');
     final parts = <String>[
       if (tasks.isNotEmpty) (ar ? arCount(tasks.length, 'مهمة متأخرة واحدة', 'مهمتان متأخرتان', 'مهام متأخرة', 'مهمة متأخرة') : '${tasks.length} late ${tasks.length == 1 ? 'task' : 'tasks'}'),
       if (invs.isNotEmpty) (ar ? arCount(invs.length, 'فاتورة متأخرة واحدة', 'فاتورتان متأخرتان', 'فواتير متأخرة', 'فاتورة متأخرة') : '${invs.length} overdue ${invs.length == 1 ? 'invoice' : 'invoices'}'),
     ];
     final title = parts.join('  ·  ');
-    final body = lines.join('\n');
+    final body = tasks.isNotEmpty ? _iso(tasks.first.t.name) : _iso(invs.first.code);
     final m = s.notifMorningMin;
     final at = DateTime(day.year, day.month, day.day, m ~/ 60, m % 60);
     final chName = ar ? 'المتأخرات' : 'Late items';
@@ -354,7 +413,7 @@ class Notifier {
                   icon: 'ic_stat_sabaar',
         largeIcon: const DrawableResourceAndroidBitmap('notif_large'),
                   color: const Color(0xFF1F2E4D),
-                  styleInformation: BigTextStyleInformation(body)),
+                  styleInformation: _style(title, body, lines, ar ? 'صبار' : 'Sabaar')),
             ),
           );
         }
@@ -363,6 +422,6 @@ class Notifier {
       }
       return;
     }
-    await _at(4000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'late_items', chName);
+    await _at(4000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'late_items', chName, lines: lines, summary: ar ? 'صبار' : 'Sabaar');
   }
 }
