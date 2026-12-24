@@ -344,6 +344,22 @@ class _NeoPainter extends CustomPainter {
       tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
       canvas.restore();
     }
+    // asleep: little z's drift up across the screen
+    final zm = ((0.62 - st.open) / 0.25).clamp(0.0, 1.0).toDouble() * (1 - tm);
+    if (zm > 0.02) {
+      for (int i = 0; i < 3; i++) {
+        final ph = ((t * 0.38) + i / 3) % 1.0;
+        final fade = math.sin(ph * math.pi).clamp(0.0, 1.0).toDouble();
+        final zs = s * (0.075 + 0.07 * ph);
+        final zp = TextPainter(
+          text: TextSpan(text: 'z', style: TextStyle(fontSize: zs, fontWeight: FontWeight.w800, fontStyle: FontStyle.italic, color: eyeCol.withOpacity(fade * zm), shadows: [Shadow(color: eyeCol.withOpacity(0.7 * fade * zm), blurRadius: s * 0.03)])),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final zx = bw * 0.14 + ph * bw * 0.2 + math.sin(ph * 6) * s * 0.01;
+        final zy = bh * 0.1 - ph * bh * 0.42;
+        zp.paint(canvas, Offset(zx - zp.width / 2, zy - zp.height / 2));
+      }
+    }
     final lm = st.lmix.clamp(0.0, 1.0).toDouble();
     if (lm > 0.02 && w.led != null && w.ledStart != null) {
       // a scrolling LED message covers the face
