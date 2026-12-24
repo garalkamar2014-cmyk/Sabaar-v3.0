@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import '../l10n.dart';
 import 'search_page.dart';
+import 'week_chart.dart';
 
 const _ink = Color(0xFF15161A);
 
@@ -121,50 +122,16 @@ List<Widget> neoHomeTop(BuildContext context, AppState s) {
   );
 
   // week chart
-  final hi = vals.length - 1;
   final chart = Container(
     margin: const EdgeInsets.fromLTRB(18, 12, 18, 0),
-    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+    padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
     decoration: cardDeco(25),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text(ar ? 'المقبوض آخر ٧ أيام' : 'Received this week', style: inter(16, w: FontWeight.w300, color: C.ink))),
-        Text('${money(weekTotal)} $kCurrency', style: inter(12, w: FontWeight.w800, color: C.limeInk)),
-      ]),
-      const SizedBox(height: 26),
-      SizedBox(
-        height: 150,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (int i = 0; i < 7; i++)
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                if (i == hi && vals[i] > 0)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                    child: FittedBox(child: Text(money(vals[i]), style: inter(9, w: FontWeight.w800, color: _ink))),
-                  ),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: maxV <= 0 ? 0.0 : vals[i] / maxV),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, f, __) => Container(
-                    height: 34 + 70 * f,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: i == hi ? C.limeBright : C.barDim,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(ar ? dnAr[days[i].weekday - 1] : dn[days[i].weekday - 1], style: inter(10, w: i == hi ? FontWeight.w800 : FontWeight.w400, color: i == hi ? C.ink : C.muted)),
-              ]),
-            ),
-        ]),
-      ),
-    ]),
+    child: WeekChart(
+      title: ar ? 'المقبوض آخر ٧ أيام' : 'Received this week',
+      total: '${money(weekTotal)} $kCurrency',
+      vals: vals,
+      labels: [for (final d in days) ar ? dnAr[d.weekday - 1] : dn[d.weekday - 1]],
+    ),
   );
 
   Widget tile(String label, String big, String cap, Color bg, Color fg, VoidCallback onTap) => Expanded(
