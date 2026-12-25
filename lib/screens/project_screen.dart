@@ -448,11 +448,11 @@ class ProjectScreen extends StatelessWidget {
                   child: ActionGrid(
                     [
                       ActionTile(
-                        label: 'ADD\nTASK',
-                        icon: Icons.note_add_rounded,
+                        label: 'NEW\nQUOTE',
+                        icon: Icons.request_quote_rounded,
                         onTap: () {
-                          final t = s.addTask(p);
-                          showTaskPopup(context, p.id, t.id, canOpenProject: false);
+                          final q = s.newQuote(p);
+                          showInvoicePopup(context, q.id, edit: true);
                         },
                       ),
                       ActionTile(
@@ -490,17 +490,6 @@ class ProjectScreen extends StatelessWidget {
                         },
                       ),
                     ],
-                  ),
-                ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    final q = s.newQuote(p);
-                    showInvoicePopup(context, q.id, edit: true);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(26, 16, 20, 0),
-                    child: Text('+ NEW QUOTE', style: inter(12.5, w: FontWeight.w700, color: C.ink)),
                   ),
                 ),
                 ], count: invs.length),

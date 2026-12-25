@@ -26,18 +26,51 @@ class _SectionEditorPageState extends State<SectionEditorPage> {
   String _prev = '';
   Timer? _t;
   bool _deleted = false;
+  // undo / redo: the last 5 states before the current one, saved when you pause typing or use the bar
+  final List<TextEditingValue> _hist = [];
+  int _hi = 0;
+  bool _restoring = false;
+  Timer? _snapT;
+
+  void _snap() {
+    _snapT?.cancel();
+    final v = body.value;
+    if (_hist.isNotEmpty && _hist[_hi].text == v.text) return;
+    if (_hist.length > _hi + 1) _hist.removeRange(_hi + 1, _hist.length);
+    _hist.add(v);
+    if (_hist.length > 6) _hist.removeAt(0);
+    _hi = _hist.length - 1;
+    if (mounted) setState(() {});
+  }
+
+  void _go(int to) {
+    _snap();
+    if (to < 0 || to >= _hist.length) return;
+    _hi = to;
+    _restoring = true;
+    final v = _hist[to];
+    body.value = TextEditingValue(text: v.text, selection: TextSelection.collapsed(offset: v.text.length));
+    _prev = body.text;
+    _restoring = false;
+    _sync();
+    setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
     s = context.read<AppState>();
     _prev = body.text;
+    _hist.add(body.value);
     body.addListener(_onBody);
     title.addListener(_sync);
   }
 
   void _onBody() {
+    if (_restoring) return;
     if (body.text != _prev) {
+      _snapT?.cancel();
+      _snapT = Timer(const Duration(milliseconds: 600), _snap);
       final before = _prev;
       _prev = body.text;
       Md.continueList(body, before);
@@ -56,6 +89,7 @@ class _SectionEditorPageState extends State<SectionEditorPage> {
   @override
   void dispose() {
     _t?.cancel();
+    _snapT?.cancel();
     body.removeListener(_onBody);
     title.removeListener(_sync);
     if (!_deleted) {
@@ -78,7 +112,9 @@ class _SectionEditorPageState extends State<SectionEditorPage> {
   Widget _tb(Widget child, VoidCallback f, {String? tip}) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
+          _snap();
           f();
+          _snap();
           focus.requestFocus();
         },
         child: Container(
@@ -88,6 +124,19 @@ class _SectionEditorPageState extends State<SectionEditorPage> {
           alignment: Alignment.center,
           decoration: BoxDecoration(color: kNeo ? C.card2 : const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(14)),
           child: child,
+        ),
+      );
+
+  Widget _undo(IconData ic, bool on, VoidCallback f) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: on ? f : null,
+        child: Container(
+          width: 44,
+          height: 40,
+          margin: const EdgeInsets.only(right: 6),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: on ? C.limeBright : (kNeo ? C.card2 : const Color(0xE6FFFFFF)), borderRadius: BorderRadius.circular(14)),
+          child: Icon(ic, size: 21, color: on ? const Color(0xFF15161A) : C.muted.withOpacity(0.5)),
         ),
       );
 
@@ -155,6 +204,8 @@ class _SectionEditorPageState extends State<SectionEditorPage> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(18, 0, 12, 0),
                 children: [
+                  _undo(Icons.undo_rounded, _hi > 0, () => _go(_hi - 1)),
+                  _undo(Icons.redo_rounded, _hi < _hist.length - 1, () => _go(_hi + 1)),
                   _tb(Icon(Icons.format_bold_rounded, size: 22, color: ic), () => Md.bold(body)),
                   _tb(_lbl('H1'), () => Md.block(body, 'h1')),
                   _tb(_lbl('H2'), () => Md.block(body, 'h2')),
