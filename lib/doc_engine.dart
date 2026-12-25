@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'doc_md.dart';
 import 'extras.dart';
 import 'models.dart';
 import 'theme.dart' show money, kCurrency, kNeo, kNeoLight;
@@ -71,6 +72,15 @@ class DocTemplates {
       ],
     );
   }
+}
+
+class _It {
+  final TextPainter t;
+  final TextPainter? m;
+  final double tx, mx, after;
+  double before;
+  _It(this.t, this.m, this.tx, this.mx, this.before, this.after);
+  double get h => before + t.height + after;
 }
 
 class _Blk {
@@ -175,6 +185,19 @@ class DocPdf {
       } else {
         x.layout(maxWidth: ww);
       }
+      return x;
+    }
+
+    // a line with **bold** runs, laid out to a fixed width
+    TextPainter tpRich(String t, double size, {FontWeight w = FontWeight.w400, double? width}) {
+      final base = TextStyle(fontFamily: family, fontFamilyFallback: const ['BalooBhaijaan2'], fontSize: size, fontWeight: w, color: st.ink, height: ar ? 1.55 : 1.42, leadingDistribution: TextLeadingDistribution.even);
+      final x = TextPainter(
+        text: TextSpan(children: Md.inline(t, base, base.copyWith(fontWeight: FontWeight.w800))),
+        textDirection: dir,
+        textAlign: TextAlign.start,
+      );
+      final ww = width ?? cw;
+      x.layout(minWidth: ww, maxWidth: ww);
       return x;
     }
 
@@ -321,30 +344,45 @@ class DocPdf {
       final numT = tp(no.toString().padLeft(2, '0'), neo ? 20 : 10.5, w: neo ? FontWeight.w300 : FontWeight.w800, c: neo ? st.accent : Colors0.white, width: neo ? numW : 26, align: TextAlign.center);
       final titleT = sec.title.trim().isEmpty ? null : tp(neo ? sec.title : sec.title.toUpperCase(), neo ? 17 : 11.5, w: neo ? FontWeight.w300 : FontWeight.w800, c: neo ? st.ink : st.accentInk, width: inner - numW - 6);
       final headH = titleT == null ? 0.0 : (titleT.height > 28 ? titleT.height : 28.0);
-      final paras = <TextPainter>[];
-      for (final para in sec.body.split('\n')) {
-        if (para.trim().isEmpty) continue;
-        paras.add(tp(para, neo ? 11.5 : 11.5, c: st.ink, width: inner));
+      final paras = <_It>[];
+      for (final ln in Md.parse(sec.body)) {
+        final isList = ln.type >= 3;
+        final lvlInd = ln.lvl * 16.0;
+        final ind = isList ? lvlInd + 20.0 : 0.0;
+        final size = ln.type == 1 ? 14.0 : (ln.type == 2 ? 12.5 : 11.5);
+        final x = tpRich(ln.text, size, w: ln.type == 1 || ln.type == 2 ? FontWeight.w800 : FontWeight.w400, width: inner - ind);
+        TextPainter? mk;
+        if (isList) mk = tp(ln.type == 3 ? '•' : (ar ? '\u2066${ln.n}.\u2069' : '${ln.n}.'), 11.5, w: FontWeight.w800, c: neo ? st.accent : st.accentInk, width: 20);
+        paras.add(_It(
+          x,
+          mk,
+          ar ? pad : pad + ind,
+          ar ? pad + inner - lvlInd - 20 : pad + lvlInd,
+          ln.type == 1 ? 9.0 : (ln.type == 2 ? 6.0 : 0.0),
+          isList ? 3.0 : 5.0,
+        ));
       }
       // split a very long section over several cards
-      final chunks = <List<TextPainter>>[[]];
+      final chunks = <List<_It>>[[]];
       var used = pad + headH + 10;
       for (final x in paras) {
-        if (used + x.height + 4 > maxCard && chunks.last.isNotEmpty) {
+        if (chunks.last.isEmpty) x.before = 0;
+        if (used + x.h + 4 > maxCard && chunks.last.isNotEmpty) {
           chunks.add([]);
           used = pad;
+          x.before = 0;
         }
         chunks.last.add(x);
-        used += x.height + 5;
+        used += x.h;
       }
       for (int ci = 0; ci < chunks.length; ci++) {
         final list = chunks[ci];
         final first = ci == 0;
         var bodyH = 0.0;
         for (final x in list) {
-          bodyH += x.height + 5;
+          bodyH += x.h;
         }
-        final cardH = pad + (first ? headH + 10 : 0) + bodyH + pad - 5;
+        final cardH = pad + (first ? headH + 10 : 0) + bodyH + pad - 4;
         blocks.add(_Blk(cardH + 10, (cv, y) {
           cv.drawRRect(rr(0, y, cw, cardH, neo ? 28 : 22), Paint()..color = st.card);
           var yy = y + pad;
@@ -360,8 +398,10 @@ class DocPdf {
             yy += headH + 10;
           }
           for (final x in list) {
-            x.paint(cv, Offset(pad, yy));
-            yy += x.height + 5;
+            yy += x.before;
+            x.t.paint(cv, Offset(x.tx, yy));
+            x.m?.paint(cv, Offset(x.mx, yy));
+            yy += x.t.height + x.after;
           }
         }));
       }

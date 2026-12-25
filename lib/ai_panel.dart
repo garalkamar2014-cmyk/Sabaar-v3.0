@@ -17,6 +17,7 @@ import 'ai_service.dart';
 import 'dialogs.dart';
 import 'l10n.dart';
 import 'models.dart';
+import 'screens/documents_page.dart' show importDocFlow;
 import 'screens/project_screen.dart';
 import 'bot_head.dart';
 import 'neo_bot.dart';
@@ -258,6 +259,14 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
     );
   }
 
+  bool _looksLikeDoc(String q) {
+    if (q.length < 400 || '\n'.allMatches(q).length < 6) return false;
+    final head = q.substring(0, q.length < 240 ? q.length : 240).toLowerCase();
+    final words = head.contains('عرض') || head.contains('عقد') || head.contains('اتفاق') || head.contains('proposal') || head.contains('contract') || head.contains('agreement');
+    final numbered = RegExp(r'^\s*[0-9٠-٩]{1,2}[.)]\s+\S', multiLine: true).allMatches(q).length >= 2;
+    return words || numbered;
+  }
+
   Future<void> _send(AppState s) async {
     if (busy || transcribing) return;
     if (listening) await stt.stop();
@@ -265,6 +274,12 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
     focus.unfocus();
     final q = txt.text.trim();
     if (q.isEmpty) return;
+    // a whole proposal or contract pasted in: split it into titled sections instead of sending it to the AI
+    if (_looksLikeDoc(q)) {
+      final done = await importDocFlow(context, text: q);
+      if (done && mounted) setState(() => txt.clear());
+      return;
+    }
     setState(() {
       busy = true;
       err = '';
