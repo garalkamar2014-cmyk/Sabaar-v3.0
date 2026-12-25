@@ -3,11 +3,13 @@ import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:provider/provider.dart';
 import '../dialogs.dart';
 import '../doc_engine.dart';
+import '../doc_md.dart';
 import '../extras.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../l10n.dart';
+import 'section_editor.dart';
 import 'sub_page.dart';
 
 /// Proposals and contracts. [projectId] '' = all of them; [kind] '' = both kinds.
@@ -25,6 +27,7 @@ class DocsPage extends StatelessWidget {
       title: title,
       sub: '${list.length}',
       actions: [
+        SquareBtn(bg: C.cream, onTap: () => importDocFlow(context, projectId: projectId, kind: kind), child: Icon(Icons.content_paste_go_rounded, size: 20, color: kNeo ? const Color(0xFF15161A) : C.navy)),
         SquareBtn(bg: C.limeBright, onTap: () => createDocFlow(context, projectId: projectId, kind: kind), child: Icon(Icons.add_rounded, size: 22, color: kNeo ? const Color(0xFF15161A) : C.navy)),
       ],
       children: [
@@ -74,6 +77,7 @@ Future<void> createDocFlow(BuildContext context, {String projectId = '', String 
   var pid = projectId.isNotEmpty ? projectId : (s.projects.isEmpty ? '' : s.projects.first.id);
   var lang = kLang;
   var qid = '';
+  var wantPaste = false;
   if (s.projects.isEmpty) return;
   final ok = await showPopup<bool>(
     context,
@@ -111,9 +115,24 @@ Future<void> createDocFlow(BuildContext context, {String projectId = '', String 
           const SizedBox(width: 8),
           Expanded(child: PBtn('CREATE', () => Navigator.pop(ctx, true), primary: true)),
         ]),
+        const SizedBox(height: 14),
+        Center(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              wantPaste = true;
+              Navigator.pop(ctx, false);
+            },
+            child: Padding(padding: const EdgeInsets.all(6), child: Text('OR PASTE A FULL TEXT', style: inter(10.5, w: FontWeight.w700, color: C.muted))),
+          ),
+        ),
       ]);
     }),
   );
+  if (wantPaste) {
+    if (context.mounted) await importDocFlow(context, projectId: pid, kind: k);
+    return;
+  }
   if (ok != true) return;
   final p = s.project(pid);
   if (p == null) return;
@@ -124,6 +143,71 @@ Future<void> createDocFlow(BuildContext context, {String projectId = '', String 
   final d = k == 'contract' ? DocTemplates.contract(s, p, lang: lang) : DocTemplates.proposal(s, p, quote: q, lang: lang);
   s.addDoc(d);
   if (context.mounted) Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocEditorPage(docId: d.id)));
+}
+
+/// Paste a whole proposal or contract: it is split into titled sections, lists and numbering are kept,
+/// and the result opens in the editor. [text] pre-fills the box (used when the assistant gets a long message).
+Future<bool> importDocFlow(BuildContext context, {String projectId = '', String kind = '', String text = ''}) async {
+  final s = context.read<AppState>();
+  if (s.projects.isEmpty) return false;
+  final box = TextEditingController(text: text);
+  var k = kind;
+  var pid = projectId;
+  if (pid.isEmpty) {
+    pid = s.projects.first.id;
+    final low = text.toLowerCase();
+    for (final p in s.projects) {
+      if (p.name.trim().length >= 3 && low.contains(p.name.trim().toLowerCase())) {
+        pid = p.id;
+        break;
+      }
+    }
+  }
+  if (k.isEmpty) {
+    final first = text.trim().split('\n').first.toLowerCase();
+    k = (first.contains('عقد') || first.contains('contract') || first.contains('agreement')) ? 'contract' : 'proposal';
+  }
+  final ok = await showPopup<bool>(
+    context,
+    (ctx) => StatefulBuilder(builder: (ctx, set) {
+      Widget chip(String t, bool on, VoidCallback f) => GestureDetector(
+            onTap: f,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: on ? C.selFill : C.popupCell, borderRadius: BorderRadius.circular(13)),
+              child: Text(t, style: inter(9.5, w: FontWeight.w700, color: on ? C.onSel : C.popupInk)),
+            ),
+          );
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('PASTE FULL TEXT', style: inter(22, w: FontWeight.w300)),
+        const SizedBox(height: 6),
+        Text('Titles, numbering, lists and wording are kept as they are.', style: inter(10.5, color: C.muted)),
+        const SizedBox(height: 12),
+        if (kind.isEmpty) Wrap(spacing: 6, children: [chip('PROPOSAL', k == 'proposal', () => set(() => k = 'proposal')), chip('CONTRACT', k == 'contract', () => set(() => k = 'contract'))]),
+        if (projectId.isEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [for (final p in s.projects) chip(p.name.toUpperCase(), p.id == pid, () => set(() => pid = p.id))]),
+        ],
+        const SizedBox(height: 10),
+        TField(controller: box, hint: 'Paste the text here', maxLines: 7, clearOnFocus: false),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: PBtn('CANCEL', () => Navigator.pop(ctx, false))),
+          const SizedBox(width: 8),
+          Expanded(child: PBtn('IMPORT', () => Navigator.pop(ctx, true), primary: true)),
+        ]),
+      ]);
+    }),
+  );
+  final raw = box.text.trim();
+  if (ok != true || raw.isEmpty) return false;
+  final ar = DocImport.looksArabic(raw);
+  final r = DocImport.parse(raw, ar: ar);
+  if (r.sections.isEmpty) return false;
+  final d = DocItem(id: s.newId(), kind: k, projectId: pid, title: r.title, lang: ar ? 'ar' : 'en', at: DateTime.now(), sections: r.sections);
+  s.addDoc(d);
+  if (context.mounted) Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocEditorPage(docId: d.id)));
+  return true;
 }
 
 /// Edit the title and every section by hand (or by voice through the assistant), then send as PDF.
@@ -138,32 +222,8 @@ class _DocEditorPageState extends State<DocEditorPage> {
   bool _busy = false;
 
   Future<void> _edit(AppState s, DocItem d, DocSection sec) async {
-    final t = TextEditingController(text: sec.title);
-    final b = TextEditingController(text: sec.body);
-    final r = await showPopup<int>(
-      context,
-      (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('EDIT SECTION', style: inter(22, w: FontWeight.w300)),
-        const SizedBox(height: 14),
-        TField(controller: t, hint: 'Section title', clearOnFocus: false),
-        const SizedBox(height: 10),
-        TField(controller: b, hint: 'Text', maxLines: 8),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: PBtn('DELETE', () => Navigator.pop(ctx, 2), danger: true)),
-          const SizedBox(width: 8),
-          Expanded(child: PBtn('SAVE', () => Navigator.pop(ctx, 1), primary: true)),
-        ]),
-      ]),
-    );
-    if (r == 1) {
-      sec.title = t.text.trim();
-      sec.body = b.text.trim();
-      s.touch();
-    } else if (r == 2) {
-      d.sections.remove(sec);
-      s.touch();
-    }
+    await Navigator.of(context).push(CupertinoPageRoute(builder: (_) => SectionEditorPage(doc: d, sec: sec)));
+    if (mounted) setState(() {});
   }
 
   Future<void> _share(AppState s, DocItem d) async {
@@ -275,7 +335,7 @@ class _DocEditorPageState extends State<DocEditorPage> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(kNeo ? doc.sections[si].title : doc.sections[si].title.toUpperCase(), style: kNeo ? inter(17, w: FontWeight.w300) : inter(11.5, w: FontWeight.w800, color: C.navy)),
                         const SizedBox(height: 6),
-                        Text(doc.sections[si].body, maxLines: 6, overflow: TextOverflow.ellipsis, style: inter(12.5, color: kNeo ? C.ink : const Color(0xFF2F3630), h: 1.4)),
+                        MdPreview(body: doc.sections[si].body, rtl: ar, maxLines: 7, style: inter(12.5, color: kNeo ? C.ink : const Color(0xFF2F3630), h: 1.4)),
                       ]),
                     ),
                   ]),
