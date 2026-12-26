@@ -229,6 +229,17 @@ jobs:
               open(gr,'w').write(s)
           PY
 
+      - name: Show the app signing fingerprint (needed for Google sign-in)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -f android/app/sabaar-release-key.p12 ]; then
+            echo "=== SABAAR SHA-1 ==="
+            keytool -list -v -keystore android/app/sabaar-release-key.p12 -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" | grep -E "SHA1|SHA-1" || true
+          else
+            echo "=== NO PERMANENT KEY SET: add KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets ==="
+          fi
+
       - name: Keep notification code and icons in release builds
         run: |
           mkdir -p android/app/src/main/res/raw
@@ -256,6 +267,18 @@ jobs:
             sleep $((i * 45))
           done
           exit 1
+
+      - name: Build App Bundle for Google Play (only when the permanent key is set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then flutter build appbundle --release || echo "AAB build failed"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('build/app/outputs/bundle/release/app-release.aab') != ''
+        with:
+          name: sabaar-aab
+          path: build/app/outputs/bundle/release/app-release.aab
 
       - uses: actions/upload-artifact@v4
         with:
