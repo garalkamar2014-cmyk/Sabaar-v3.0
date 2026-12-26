@@ -35,11 +35,19 @@ class DocsPage extends StatelessWidget {
         for (int i = 0; i < list.length; i++)
           Reveal(
             index: i,
-            child: SwipeDelete(
+            child: DocSwipe(
               itemKey: 'doc_${list[i].id}',
-              title: 'Delete this document?',
-              warn: 'This will permanently remove "${list[i].title}".',
-              onDelete: () => s.deleteDoc(list[i]),
+              acts: [
+                _SwipeAct(Icons.copy_rounded, 'COPY', C.limeBright, const Color(0xFF15161A), () => _duplicate(context, s, list[i])),
+                _SwipeAct(Icons.drive_file_move_rounded, 'MOVE', C.tealSoft, const Color(0xFF15161A), () => _moveTo(context, s, list[i])),
+                _SwipeAct(Icons.delete_outline_rounded, 'DELETE', C.red, Colors.white, () async {
+                  final ok = await confirmPopup(context, 'Delete this document?', 'DELETE', warn: 'This will permanently remove "${list[i].title}".');
+                  if (ok) {
+                    thud();
+                    s.deleteDoc(list[i]);
+                  }
+                }),
+              ],
               child: Pressable(
                 scale: 0.98,
                 haptic: false,
@@ -143,6 +151,182 @@ Future<void> createDocFlow(BuildContext context, {String projectId = '', String 
   final d = k == 'contract' ? DocTemplates.contract(s, p, lang: lang) : DocTemplates.proposal(s, p, quote: q, lang: lang);
   s.addDoc(d);
   if (context.mounted) Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocEditorPage(docId: d.id)));
+}
+
+// ───────────────────────── duplicate / move ─────────────────────────
+List<DocSection> _copySections(DocItem d, {Map<String, String>? swap}) {
+  String fix(String t) {
+    if (swap == null) return t;
+    var r = t;
+    swap.forEach((from, to) {
+      if (from.trim().length >= 3) r = r.replaceAll(from, to);
+    });
+    return r;
+  }
+
+  return [for (final x in d.sections) DocSection(fix(x.title), fix(x.body))];
+}
+
+void _duplicate(BuildContext context, AppState s, DocItem d) {
+  final ar = d.lang == 'ar';
+  final c = DocItem(
+    id: s.newId(),
+    kind: d.kind,
+    projectId: d.projectId,
+    title: '${d.title} ${ar ? '(نسخة)' : '(copy)'}',
+    lang: d.lang,
+    quoteId: d.quoteId,
+    at: DateTime.now(),
+    sections: _copySections(d),
+  );
+  s.addDoc(c);
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Copy created'))));
+}
+
+/// Makes a copy for another project: the text stays, the project, its client and its quote become the new project's.
+Future<void> _moveTo(BuildContext context, AppState s, DocItem d) async {
+  final others = s.projects.where((p) => p.id != d.projectId).toList();
+  if (others.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('There is no other project yet.'))));
+    return;
+  }
+  final target = await showPopup<Project>(
+    context,
+    (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('MOVE TO PROJECT', style: inter(22, w: FontWeight.w300)),
+      const SizedBox(height: 6),
+      Text('A copy is made for the project you pick. The text stays, and the project and client details change to it.', style: inter(10.5, color: C.muted)),
+      const SizedBox(height: 14),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 320),
+        child: SingleChildScrollView(
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final p in others)
+              GestureDetector(
+                onTap: () => Navigator.pop(ctx, p),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(color: C.popupCell, borderRadius: BorderRadius.circular(14)),
+                  child: Text(p.name.toUpperCase(), style: inter(10, w: FontWeight.w700, color: C.popupInk)),
+                ),
+              ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 14),
+      PBtn('CANCEL', () => Navigator.pop(ctx)),
+    ]),
+  );
+  if (target == null) return;
+  final old = s.project(d.projectId);
+  final swap = <String, String>{};
+  if (old != null) {
+    swap[old.name.trim()] = target.name.trim();
+    final oc = old.clientObj?.name.trim() ?? '';
+    final nc = target.clientObj?.name.trim() ?? '';
+    if (oc.isNotEmpty && nc.isNotEmpty) swap[oc] = nc;
+  }
+  final quotes = s.invoicesOf(target.id).where((i) => i.quote).toList();
+  final c = DocItem(
+    id: s.newId(),
+    kind: d.kind,
+    projectId: target.id,
+    title: _copySections(DocItem(id: '', kind: d.kind, projectId: '', title: '', at: DateTime.now(), sections: [DocSection(d.title, '')]), swap: swap).first.title,
+    lang: d.lang,
+    quoteId: d.kind == 'proposal' && quotes.isNotEmpty ? quotes.first.id : '',
+    at: DateTime.now(),
+    sections: _copySections(d, swap: swap),
+  );
+  s.addDoc(c);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Copied to')} ${target.name}')));
+  }
+}
+
+class _SwipeAct {
+  final IconData icon;
+  final String label;
+  final Color bg, fg;
+  final VoidCallback onTap;
+  const _SwipeAct(this.icon, this.label, this.bg, this.fg, this.onTap);
+}
+
+/// A row that slides open to show actions (copy, move, delete) instead of deleting straight away.
+class DocSwipe extends StatefulWidget {
+  final String itemKey;
+  final List<_SwipeAct> acts;
+  final Widget child;
+  const DocSwipe({super.key, required this.itemKey, required this.acts, required this.child});
+  @override
+  State<DocSwipe> createState() => _DocSwipeState();
+}
+
+class _DocSwipeState extends State<DocSwipe> {
+  double _m = 0; // how far it is open, 0 … full width of the actions
+  bool _drag = false;
+  static const _aw = 66.0;
+
+  double get _w => widget.acts.length * (_aw + 6);
+
+  void _close() => setState(() {
+        _drag = false;
+        _m = 0;
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final sign = rtl ? 1.0 : -1.0;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 14),
+      child: Stack(children: [
+        Positioned.fill(
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final a in widget.acts)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  _close();
+                  a.onTap();
+                },
+                child: Container(
+                  width: _aw,
+                  margin: const EdgeInsetsDirectional.only(start: 6),
+                  decoration: BoxDecoration(color: a.bg, borderRadius: BorderRadius.circular(22)),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(a.icon, size: 22, color: a.fg),
+                    const SizedBox(height: 4),
+                    Text(a.label, style: inter(8.5, w: FontWeight.w800, color: a.fg)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+        GestureDetector(
+          onHorizontalDragStart: (_) => setState(() => _drag = true),
+          onHorizontalDragUpdate: (d) => setState(() => _m = (_m + d.delta.dx * -sign).clamp(0.0, _w).toDouble()),
+          onHorizontalDragEnd: (d) {
+            final v = d.primaryVelocity ?? 0;
+            final towardOpen = v * sign < -200;
+            final towardClose = v * sign > 200;
+            setState(() {
+              _drag = false;
+              _m = towardOpen ? _w : (towardClose ? 0 : (_m > _w / 2 ? _w : 0));
+            });
+          },
+          child: AnimatedContainer(
+            duration: Duration(milliseconds: _drag ? 0 : 220),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(sign * _m, 0, 0),
+            child: Stack(children: [
+              IgnorePointer(ignoring: _m > 4, child: widget.child),
+              if (_m > 4) Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _close)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Paste a whole proposal or contract: it is split into titled sections, lists and numbering are kept,
