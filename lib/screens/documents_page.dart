@@ -280,35 +280,47 @@ class _DocSwipeState extends State<DocSwipe> {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 14),
       child: Stack(children: [
-        Positioned.fill(
-          child: Row(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final a in widget.acts)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  _close();
-                  a.onTap();
-                },
-                child: Container(
-                  width: _aw,
-                  margin: const EdgeInsetsDirectional.only(start: 6),
-                  decoration: BoxDecoration(color: a.bg, borderRadius: BorderRadius.circular(22)),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(a.icon, size: 22, color: a.fg),
-                    const SizedBox(height: 4),
-                    Text(a.label, style: inter(8.5, w: FontWeight.w800, color: a.fg)),
-                  ]),
-                ),
-              ),
-          ]),
+        // the actions only exist in the strip the card has uncovered, so nothing shows through or behind it
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          bottom: 0,
+          width: _m,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: AlignmentDirectional.centerEnd,
+              minWidth: _w,
+              maxWidth: _w,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final a in widget.acts)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      _close();
+                      a.onTap();
+                    },
+                    child: Container(
+                      width: _aw,
+                      margin: const EdgeInsetsDirectional.only(start: 6),
+                      decoration: BoxDecoration(color: a.bg, borderRadius: BorderRadius.circular(22)),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(a.icon, size: 22, color: a.fg),
+                        const SizedBox(height: 4),
+                        Text(a.label, style: inter(8.5, w: FontWeight.w800, color: a.fg)),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
         ),
         GestureDetector(
           onHorizontalDragStart: (_) => setState(() => _drag = true),
-          onHorizontalDragUpdate: (d) => setState(() => _m = (_m + d.delta.dx * -sign).clamp(0.0, _w).toDouble()),
+          onHorizontalDragUpdate: (d) => setState(() => _m = (_m + d.delta.dx * sign).clamp(0.0, _w).toDouble()),
           onHorizontalDragEnd: (d) {
             final v = d.primaryVelocity ?? 0;
-            final towardOpen = v * sign < -200;
-            final towardClose = v * sign > 200;
+            final towardOpen = v * sign > 200;
+            final towardClose = v * sign < -200;
             setState(() {
               _drag = false;
               _m = towardOpen ? _w : (towardClose ? 0 : (_m > _w / 2 ? _w : 0));
