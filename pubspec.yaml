@@ -24,6 +24,7 @@ dependencies:
   share_plus: ^10.0.0
   path_provider: ^2.1.3
   flutter_tts: ^4.0.2
+  google_sign_in: ^6.2.2
 
 dev_dependencies:
   flutter_test:
@@ -74,8 +75,6 @@ flutter:
       fonts:
         - asset: assets/fonts/ArefRuqaa-Regular.ttf
   assets:
-    - assets/wallpapers/
-    - assets/bot/
     - assets/fonts/Inter-Light.ttf
     - assets/fonts/Inter-Regular.ttf
     - assets/fonts/Inter-Bold.ttf
