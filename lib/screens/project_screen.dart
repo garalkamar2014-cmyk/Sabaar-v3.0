@@ -469,26 +469,6 @@ class ProjectScreen extends StatelessWidget {
                           showInvoicePopup(context, inv.id, edit: true);
                         },
                       ),
-                      ActionTile(
-                        label: 'CANCEL\nPROJECT',
-                        icon: Icons.close_rounded,
-                        bg: C.dangerFill,
-                        fg: C.red,
-                        iconColor: C.red,
-                        onTap: () async {
-                          final ok = await confirmPopup(
-                            context,
-                            'Cancel this project?',
-                            'CANCEL PROJECT',
-                            warn: 'The project moves to the Trash and is deleted for good after $kTrashDays days.',
-                          );
-                          if (ok && context.mounted) {
-                            thud();
-                            s.deleteProject(p.id);
-                            Navigator.of(context).pop();
-                          }
-                        },
-                      ),
                     ],
                   ),
                 ),
@@ -496,6 +476,35 @@ class ProjectScreen extends StatelessWidget {
                 _card('DOCUMENTS', 5, [
                   ProjectDocsRow(p: p),
                 ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(40, 4, 40, 110),
+                  child: Pressable(
+                    scale: 0.97,
+                    onTap: () async {
+                      final ok = await confirmPopup(
+                        context,
+                        'Cancel this project?',
+                        'CANCEL PROJECT',
+                        warn: 'The project moves to the Trash and is deleted for good after $kTrashDays days.',
+                      );
+                      if (ok && context.mounted) {
+                        thud();
+                        s.deleteProject(p.id);
+                        Navigator.of(context).pop();
+                      }
+                    },
+                    child: Container(
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: C.dangerFill, borderRadius: BorderRadius.circular(23)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.close_rounded, size: 17, color: C.red),
+                        const SizedBox(width: 8),
+                        Text('CANCEL PROJECT', style: inter(11.5, w: FontWeight.w800, color: C.red)),
+                      ]),
+                    ),
+                  ),
+                ),
               ],
             ),
             Positioned.fill(
