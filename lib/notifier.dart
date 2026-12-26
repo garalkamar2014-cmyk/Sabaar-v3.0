@@ -215,7 +215,7 @@ class Notifier {
   static void sync(AppState s) {
     if (!_ready) return;
     liveTimer(s); // instant, no waiting
-    final sig = StringBuffer('${Reminders.i.sig}|${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifEvening}${s.notifEveningMin}|${s.notifTasks}${s.notifInvoices}${s.notifLate}|');
+    final sig = StringBuffer('${Reminders.i.sig}|${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifTasks}|');
     for (final p in s.allProjects) {
       if (p.trashed) continue;
       for (final t in p.tasks) {
@@ -306,71 +306,31 @@ class Notifier {
     for (int k = 0; k < 14; k++) {
       final day = DateTime(today.year, today.month, today.day + k);
 
-      if (s.notifLate || s.notifInvoices) await _lateDigest(s, all, day, k, ar);
-
-      if (s.notifMorning) {
-        final due = all.where((e) => !e.t.done && _same(e.t.due, day)).toList();
-        if (due.isNotEmpty || (late > 0 && !s.notifLate)) {
-          final lines = <String>[
-            for (final e in due.take(6)) _li(ar, e.t.name, e.t.timeMin == null ? '' : fmtTime(e.t.timeMin!)),
-          ];
-          if (due.length > 6) lines.add(ar ? '+ ${due.length - 6} أخرى' : '+ ${due.length - 6} more');
-          if (late > 0 && !s.notifLate) lines.add(_b(ar ? 'متأخرة: $late' : 'Overdue: $late'));
-          final title = due.isEmpty
-              ? (ar ? 'مهام متأخرة' : 'Overdue tasks')
-              : (ar ? 'مهام اليوم (${due.length})' : 'Today: ${due.length} ${due.length == 1 ? 'task' : 'tasks'}');
-          final first = due.isEmpty ? '' : due.take(2).map((e) => _iso(e.t.name)).join('  ·  ');
-          final m = s.notifMorningMin;
-          await _at(1000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, first.isEmpty ? lines.join('\n') : first, 'daily_summary',
-              ar ? 'الملخص اليومي' : 'Daily summary',
-              lines: lines, summary: ar ? 'صبار' : 'Sabaar');
-        }
-      }
-
-      if (s.notifEvening) {
-        String title = ar ? 'ملخص اليوم' : "Today's summary";
-        String body;
-        List<String>? eveLines;
-        if (k == 0) {
-          final done = all.where((e) => e.t.done && e.t.doneAt != null && _same(e.t.doneAt!, today)).toList();
-          final left = all.where((e) => !e.t.done && !e.t.due.isAfter(today)).length;
-          if (done.isEmpty && left == 0) {
-            body = ar ? 'لا توجد مهام مجدولة اليوم. مساءً سعيداً!' : 'Nothing planned today. Enjoy your evening!';
-          } else {
-            eveLines = <String>[
-              _b(ar ? 'المنجز: ${done.length}' : 'Done: ${done.length}'),
-              for (final e in done.take(4)) '${ar ? '\u200F' : '\u200E'}✓  ${_h(_iso(e.t.name))}',
-              if (done.length > 4) (ar ? '+ ${done.length - 4} أخرى' : '+ ${done.length - 4} more'),
-              _b(ar ? 'المتبقي: $left' : 'Left: $left'),
-            ];
-            body = ar ? 'المنجز ${done.length}  ·  المتبقي $left' : 'Done ${done.length}  ·  Left $left';
-          }
-        } else {
-          body = ar ? 'افتح صبار لمراجعة ما أنجزته اليوم.' : 'Open Sabaar to review what you got done today.';
-        }
-        final m = s.notifEveningMin;
-        await _at(2000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'daily_summary',
-            ar ? 'الملخص اليومي' : 'Daily summary',
-            lines: eveLines, summary: ar ? 'صبار' : 'Sabaar');
-      }
+      if (s.notifMorning) await _dailySummary(s, all, day, k, ar);
     }
   }
 
-  /// One notification each morning while tasks or invoices are past their due date.
-  static Future<void> _lateDigest(AppState s, List<({Project p, Task t})> all, DateTime day, int k, bool ar) async {
-    final tasks = s.notifLate ? all.where((e) => !e.t.done && e.t.due.isBefore(day)).toList() : <({Project p, Task t})>[];
+  /// ONE notification each morning: what is due today, what is late and which invoices are overdue.
+  static Future<void> _dailySummary(AppState s, List<({Project p, Task t})> all, DateTime day, int k, bool ar) async {
+    final tasks = all.where((e) => !e.t.done && e.t.due.isBefore(day)).toList();
+    final due = all.where((e) => !e.t.done && _same(e.t.due, day)).toList();
     final invs = <Invoice>[];
-    if (s.notifInvoices) {
-      for (final inv in s.allInvoices) {
-        final pr = s.project(inv.projectId);
-        if (pr == null || pr.trashed) continue;
-        if (inv.overdueOn(day)) invs.add(inv);
-      }
+    for (final inv in s.allInvoices) {
+      final pr = s.project(inv.projectId);
+      if (pr == null || pr.trashed) continue;
+      if (inv.overdueOn(day)) invs.add(inv);
     }
-    if (tasks.isEmpty && invs.isEmpty) return;
+    if (tasks.isEmpty && invs.isEmpty && due.isEmpty) return;
     int ago(DateTime d) => day.difference(DateTime(d.year, d.month, d.day)).inDays;
     String when(int n) => ar ? 'منذ ${arCount(n, 'يوم', 'يومين', 'أيام', 'يوماً')}' : (n == 1 ? '1 day late' : '$n days late');
     final lines = <String>[];
+    if (due.isNotEmpty) {
+      lines.add(_b(ar ? 'مهام اليوم  ·  ${due.length}' : 'Due today  ·  ${due.length}'));
+      for (final e in due.take(5)) {
+        lines.add(_li(ar, e.t.name, e.t.timeMin == null ? '' : fmtTime(e.t.timeMin!)));
+      }
+      if (due.length > 5) lines.add(ar ? '+ ${due.length - 5} أخرى' : '+ ${due.length - 5} more');
+    }
     if (tasks.isNotEmpty) {
       lines.add(_b(ar ? 'مهام متأخرة  ·  ${tasks.length}' : 'Late tasks  ·  ${tasks.length}'));
       for (final e in tasks.take(4)) {
@@ -387,14 +347,15 @@ class Notifier {
       if (invs.length > 3) lines.add(ar ? '+ ${invs.length - 3} أخرى' : '+ ${invs.length - 3} more');
     }
     final parts = <String>[
+      if (due.isNotEmpty) (ar ? 'مهام اليوم ${due.length}' : 'Today ${due.length}'),
       if (tasks.isNotEmpty) (ar ? arCount(tasks.length, 'مهمة متأخرة واحدة', 'مهمتان متأخرتان', 'مهام متأخرة', 'مهمة متأخرة') : '${tasks.length} late ${tasks.length == 1 ? 'task' : 'tasks'}'),
       if (invs.isNotEmpty) (ar ? arCount(invs.length, 'فاتورة متأخرة واحدة', 'فاتورتان متأخرتان', 'فواتير متأخرة', 'فاتورة متأخرة') : '${invs.length} overdue ${invs.length == 1 ? 'invoice' : 'invoices'}'),
     ];
     final title = parts.join('  ·  ');
-    final body = tasks.isNotEmpty ? _iso(tasks.first.t.name) : _iso(invs.first.code);
+    final body = due.isNotEmpty ? _iso(due.first.t.name) : (tasks.isNotEmpty ? _iso(tasks.first.t.name) : _iso(invs.first.code));
     final m = s.notifMorningMin;
     final at = DateTime(day.year, day.month, day.day, m ~/ 60, m % 60);
-    final chName = ar ? 'المتأخرات' : 'Late items';
+    final chName = ar ? 'الملخص اليومي' : 'Daily summary';
     if (k == 0 && !at.isAfter(DateTime.now())) {
       // today's time has passed: tell them now, once per day
       try {
@@ -407,7 +368,7 @@ class Notifier {
             title,
             body,
             NotificationDetails(
-              android: AndroidNotificationDetails('late_items', chName,
+              android: AndroidNotificationDetails('daily_summary', chName,
                   importance: Importance.high,
                   priority: Priority.high,
                   icon: 'ic_stat_sabaar',
@@ -422,6 +383,6 @@ class Notifier {
       }
       return;
     }
-    await _at(4000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'late_items', chName, lines: lines, summary: ar ? 'صبار' : 'Sabaar');
+    await _at(4000 + k, _z(day.year, day.month, day.day, m ~/ 60, m % 60), title, body, 'daily_summary', chName, lines: lines, summary: ar ? 'صبار' : 'Sabaar');
   }
 }

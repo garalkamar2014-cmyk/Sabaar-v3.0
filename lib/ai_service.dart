@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show File;
 import 'package:http/http.dart' as http;
 import 'ai_actions.dart';
+import 'ai_gateway.dart';
 import 'models.dart';
 import 'theme.dart' show kCurrencies, kCurrency;
 
@@ -33,8 +34,7 @@ class AiService {
 
   /// Speech to text with Whisper on Groq. Understands Arabic dialects and mixed Arabic / English.
   static Future<String> transcribe(String path, AppState s) async {
-    final key = s.groqKey.trim();
-    if (key.isEmpty) throw AiException('Add your Groq key in Settings first.');
+    final key = await Gateway.token(s);
     if (!await File(path).exists()) throw AiException('No audio was recorded.');
     final lang = s.voiceLocale.startsWith('ar') ? 'ar' : (s.voiceLocale == 'en-US' ? 'en' : null);
     for (int attempt = 0;; attempt++) {
@@ -55,7 +55,7 @@ class AiService {
       for (final p in s.projects.take(25)) p.name,
       for (final c in s.clients.take(25)) c.name,
     }.where((e) => e.trim().isNotEmpty && e.length < 40).take(30).join('، ');
-    final req = http.MultipartRequest('POST', Uri.parse('https://api.groq.com/openai/v1/audio/transcriptions'))
+    final req = http.MultipartRequest('POST', Gateway.stt(s))
       ..headers['Authorization'] = 'Bearer $key'
       ..fields['model'] = 'whisper-large-v3'
       ..fields['temperature'] = '0'
@@ -66,7 +66,7 @@ class AiService {
     try {
       final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
       if (res.statusCode == 401) throw AiException('The Groq key was rejected. Check it in Settings.');
-      if (res.statusCode == 429) throw AiException('Too many requests. Wait a minute and try again.');
+      if (res.statusCode == 429) throw AiException(Gateway.tooMany(utf8.decode(res.bodyBytes)));
       if (res.statusCode != 200) throw AiException('Transcription failed (HTTP ${res.statusCode}).');
       final text = (jsonDecode(utf8.decode(res.bodyBytes))['text'] ?? '').toString().trim();
       if (text.isEmpty) throw AiException('I did not hear anything. Try again, a little closer to the microphone.');
@@ -77,8 +77,7 @@ class AiService {
   }
 
   static Future<AiPlan> plan(String text, AppState s) async {
-    final key = s.groqKey.trim();
-    if (key.isEmpty) throw AiException('Add your Groq key in Settings first.');
+    final key = await Gateway.token(s);
     final now = DateTime.now();
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     String d(DateTime x) => '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
@@ -115,14 +114,14 @@ Rules:
         };
         final res = await http
             .post(
-              Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
+              Gateway.chat(s),
               headers: {'Authorization': 'Bearer $key', 'Content-Type': 'application/json; charset=utf-8'},
               body: jsonEncode(body),
             )
             .timeout(const Duration(seconds: 40));
         final raw = utf8.decode(res.bodyBytes);
         if (res.statusCode == 401) throw AiException('The Groq key was rejected. Check it in Settings.');
-        if (res.statusCode == 429) throw AiException('Too many requests. Wait a minute and try again.');
+        if (res.statusCode == 429) throw AiException(Gateway.tooMany(utf8.decode(res.bodyBytes)));
         if (res.statusCode != 200) {
           lastError = 'HTTP ${res.statusCode}';
           continue; // try the next model / without the extra option
@@ -143,8 +142,7 @@ Rules:
   /// The assistant: understands a spoken or typed request about anything in the app
   /// (projects, tasks, invoices, quotes, payments, clients, timers, settings), possibly several at once.
   static Future<AiCommand> command(String text, AppState s) async {
-    final key = s.groqKey.trim();
-    if (key.isEmpty) throw AiException('Add your Groq key in Settings first.');
+    final key = await Gateway.token(s);
     final now = DateTime.now();
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     String d(DateTime x) => '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
@@ -214,7 +212,7 @@ Rules:
 - priority: high if urgent (مستعجل, ضروري, urgent, ASAP), low if not important, else medium. Write Arabic digits as normal digits. Task names short, in the language used.
 - price without a currency: currency null.''';
 
-    final content = await _chat(system, text, key);
+    final content = await _chat(system, text, key, s);
     try {
       final cmd = AiActions.parse(content, s);
       if (cmd.actions.isEmpty && cmd.reply.isEmpty) throw AiException('I did not understand a request. Try again.');
@@ -228,12 +226,11 @@ Rules:
 
   /// A plain question to the Groq model (used for the weekly plan).
   static Future<String> ask(String system, String user, AppState s) async {
-    final key = s.groqKey.trim();
-    if (key.isEmpty) throw AiException('Add your Groq key in Settings first.');
-    return _chat(system, user, key);
+    final key = await Gateway.token(s);
+    return _chat(system, user, key, s);
   }
 
-  static Future<String> _chat(String system, String user, String key) async {
+  static Future<String> _chat(String system, String user, String key, AppState s) async {
     String? lastError;
     for (final a in _attempts) {
       try {
@@ -249,14 +246,14 @@ Rules:
         };
         final res = await http
             .post(
-              Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
+              Gateway.chat(s),
               headers: {'Authorization': 'Bearer $key', 'Content-Type': 'application/json; charset=utf-8'},
               body: jsonEncode(body),
             )
             .timeout(const Duration(seconds: 50));
         final raw = utf8.decode(res.bodyBytes);
         if (res.statusCode == 401) throw AiException('The Groq key was rejected. Check it in Settings.');
-        if (res.statusCode == 429) throw AiException('Too many requests. Wait a minute and try again.');
+        if (res.statusCode == 429) throw AiException(Gateway.tooMany(utf8.decode(res.bodyBytes)));
         if (res.statusCode != 200) {
           lastError = 'HTTP ${res.statusCode}';
           continue;

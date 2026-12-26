@@ -761,8 +761,8 @@ class AppState extends ChangeNotifier {
       ..addAll(((j['docs'] ?? []) as List).map((e) => DocItem.fromJson(e as Map<String, dynamic>)));
     final st = (j['settings'] ?? {}) as Map<String, dynamic>;
     calSync = (st['cs'] ?? false) as bool;
-    look = (st['lk'] ?? 'classic') as String;
-    kNeo = look == 'neo';
+    look = 'neo';
+    kNeo = true;
     appLock = (st['alk'] ?? false) as bool;
     lockAfterSec = ((st['lka'] ?? 30) as num).toInt();
     voiceAuto = (st['va'] ?? true) as bool;
@@ -1486,14 +1486,6 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- v4: settings ----------
-  void setLook(String v) {
-    look = v;
-    kNeo = v == 'neo';
-    _lastDark = isDarkNow;
-    _applyDark(_lastDark);
-    notifyListeners();
-    rebuildAll();
-  }
 
   void setCalSync(bool v) {
     calSync = v;

@@ -119,7 +119,7 @@ const Palette kNeoLightPalette = Palette(
 );
 
 /// true while the NEO look is on (no wallpaper, no dark-mode filter)
-bool kNeo = false;
+bool kNeo = true; // the NEO design is the only look
 
 /// true while the NEO look is showing its light palette
 bool kNeoLight = false;

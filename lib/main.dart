@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'models.dart';
+import 'account.dart';
+import 'client_share.dart';
 import 'notifier.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
@@ -26,6 +28,10 @@ Future<void> main() async {
   await Notifier.init();
   final state = AppState();
   await state.load();
+  Account.i.init().then((_) {
+    ClientShare.i.attach(state);
+    Account.i.autoBackup(state);
+  });
   runApp(ChangeNotifierProvider.value(value: state, child: const SabaarApp()));
   Future.delayed(const Duration(seconds: 2), state.askNotifications);
 }
@@ -36,8 +42,8 @@ class SabaarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.select<AppState, String>((s) => s.lang);
-    final neo = context.select<AppState, bool>((s) => s.look == 'neo');
-    kNeo = neo;
+    const neo = true;
+    kNeo = true;
     final dark = context.select<AppState, bool>((s) => s.isDarkNow) && !neo;
     kDark = dark;
     kNeoLight = neo && !context.select<AppState, bool>((s) => s.isDarkNow);

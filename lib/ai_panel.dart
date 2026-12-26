@@ -20,6 +20,9 @@ import 'models.dart';
 import 'screens/documents_page.dart' show importDocFlow;
 import 'screens/project_screen.dart';
 import 'bot_head.dart';
+import 'account.dart';
+import 'ai_gateway.dart';
+import 'config.dart';
 import 'neo_bot.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -206,8 +209,8 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
 
   Future<void> _toggle(AppState s) async {
     focus.unfocus();
-    if (s.groqKey.trim().isEmpty) {
-      setState(() => err = 'Add your Groq key in Settings first.');
+    if (!Gateway.ready(s)) {
+      setState(() => err = AppConfig.hosted ? 'Sign in with Google in Settings to use the assistant.' : 'Add your Groq key in Settings first.');
       return;
     }
     if (_whisper(s)) return _toggleWhisper(s);
@@ -337,29 +340,17 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
 
   final AlwaysStoppedAnimation<double> _here = const AlwaysStoppedAnimation(1);
 
-  Widget _orb(double size) => kNeo
-      ? GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => bot.play(BotAction.giggle),
-          onLongPress: () => bot.play(BotAction.wink),
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Stack(alignment: Alignment.center, children: [
-              Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BlobPainter(this, _frame)))),
-              NeoBotHead(size: size * 0.84, presence: _here, mood: _botMood, controller: bot, talkOf: _talk),
-            ]),
-          ),
-        )
-      : GestureDetector(
+  Widget _orb(double size) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => bot.play(BotAction.giggle),
-        onLongPress: () => bot.play(BotAction.dance),
-        onDoubleTap: () => bot.play(BotAction.spin),
+        onLongPress: () => bot.play(BotAction.wink),
         child: SizedBox(
           width: size,
           height: size,
-          child: BotHead(size: size, mood: _botMood, halo: true, controller: bot, talkOf: _talk),
+          child: Stack(alignment: Alignment.center, children: [
+            Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _BlobPainter(this, _frame)))),
+            NeoBotHead(size: size * 0.84, presence: _here, mood: _botMood, controller: bot, talkOf: _talk),
+          ]),
         ),
       );
 
@@ -613,7 +604,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
     final p = plan;
     final kb = MediaQuery.of(context).viewInsets.bottom > 0;
     final dark = kNeo ? const Color(0xFF0D0D0F) : Color.lerp(C.navy, Colors.black, 0.82)!;
-    final hasKey = s.groqKey.trim().isNotEmpty;
+    final hasKey = Gateway.ready(s);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
       child: undark(
@@ -675,6 +666,11 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
                       padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
                       child: GestureDetector(
                         onTap: () async {
+                          if (AppConfig.hosted && AppConfig.googleReady) {
+                            final e = await Account.i.signIn();
+                            if (mounted) setState(() => err = e ?? '');
+                            return;
+                          }
                           final k = await promptText(context, title: 'GROQ KEY', hint: 'gsk_...');
                           if (k != null) await s.setGroqKey(k);
                         },
@@ -685,7 +681,7 @@ class _AiPageState extends State<_AiPage> with SingleTickerProviderStateMixin {
                             Icon(Icons.key_rounded, size: 18, color: C.limeBright),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text('Tap to add your free Groq key (console.groq.com). The assistant needs it.', style: inter(10.5, color: Colors.white.withOpacity(0.85))),
+                              child: Text(AppConfig.hosted && AppConfig.googleReady ? 'Tap to sign in with Google. The assistant works with your account.' : 'Tap to add your free Groq key (console.groq.com). The assistant needs it.', style: inter(10.5, color: Colors.white.withOpacity(0.85))),
                             ),
                           ]),
                         ),

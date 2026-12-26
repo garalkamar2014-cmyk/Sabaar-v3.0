@@ -8,6 +8,8 @@ import '../dialogs.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../account.dart';
+import '../config.dart';
 import 'sub_page.dart';
 import '../l10n.dart';
 
@@ -99,6 +101,7 @@ class BackupPage extends StatelessWidget {
             ),
           ]),
         ),
+        if (AppConfig.googleReady) ...[const SizedBox(height: 10), const _DriveBackup()],
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(32, 6, 32, 0),
           child: Text('Send the file to yourself on Drive or WhatsApp. It is not encrypted, keep it private.', style: inter(9.5, color: C.muted)),
@@ -166,6 +169,134 @@ class BackupPage extends StatelessWidget {
           child: Text('Backups are stored on this phone. Swipe a backup to delete it.', style: inter(9.5, color: C.muted)),
         ),
       ],
+    );
+  }
+}
+
+
+/// Google Drive backup: signed in = back up and restore from the app's private Drive folder.
+class _DriveBackup extends StatefulWidget {
+  const _DriveBackup();
+  @override
+  State<_DriveBackup> createState() => _DriveBackupState();
+}
+
+class _DriveBackupState extends State<_DriveBackup> {
+  bool busy = false;
+  String msg = '';
+  DateTime? last;
+
+  @override
+  void initState() {
+    super.initState();
+    Account.i.addListener(_r);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    Account.i.removeListener(_r);
+    super.dispose();
+  }
+
+  void _r() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _load() async {
+    if (!Account.i.signedIn) return;
+    try {
+      final d = await Account.i.lastBackup();
+      if (mounted) setState(() => last = d);
+    } catch (_) {}
+  }
+
+  Widget _btn(String t, Color bg, Color fg, VoidCallback f) => Expanded(
+        child: Pressable(
+          onTap: busy ? null : f,
+          child: Container(
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+            child: Text(t, style: inter(10.5, w: FontWeight.w800, color: fg)),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final a = Account.i;
+    final dark = const Color(0xFF15161A);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: cardDeco(24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.cloud_rounded, size: 20, color: C.limeInk),
+            const SizedBox(width: 8),
+            Expanded(child: Text('GOOGLE DRIVE', style: inter(12, w: FontWeight.w800, color: C.ink))),
+            if (busy) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          ]),
+          const SizedBox(height: 4),
+          Text(
+            a.signedIn ? '${a.email}${last == null ? '' : '  ·  ${tr('Last backup')}: ${last!.day}/${last!.month}/${last!.year}'}' : 'Keep a private copy in your own Google Drive. Only Sabaar can see it.',
+            style: inter(10, color: C.muted),
+          ),
+          const SizedBox(height: 10),
+          if (!a.signedIn)
+            Row(children: [
+              _btn('SIGN IN WITH GOOGLE', C.limeBright, dark, () async {
+                setState(() => busy = true);
+                final e = await a.signIn();
+                if (mounted) setState(() {
+                  busy = false;
+                  msg = e ?? '';
+                });
+                _load();
+              }),
+            ])
+          else
+            Row(children: [
+              _btn('BACK UP TO DRIVE', C.limeBright, dark, () async {
+                setState(() {
+                  busy = true;
+                  msg = '';
+                });
+                final e = await a.backup(s.exportData());
+                if (!mounted) return;
+                setState(() {
+                  busy = false;
+                  msg = e ?? tr('Backed up to Google Drive');
+                });
+                if (e == null) _load();
+              }),
+              const SizedBox(width: 10),
+              _btn('RESTORE FROM DRIVE', C.teal, kNeo ? Colors.white : C.ink, () async {
+                final ok = await confirmPopup(context, 'Restore from Google Drive?', 'RESTORE', warn: 'Your current data will be replaced. A backup of it is kept on this phone first.');
+                if (!ok) return;
+                setState(() {
+                  busy = true;
+                  msg = '';
+                });
+                String m;
+                try {
+                  final t = await a.restore();
+                  m = t == null ? tr('There is no backup on Google Drive yet') : (s.importData(t) ? tr('Backup restored') : tr('This is not a Sabaar backup file'));
+                } catch (e) {
+                  m = 'Could not read the backup. $e';
+                }
+                if (mounted) setState(() {
+                  busy = false;
+                  msg = m;
+                });
+              }),
+            ]),
+          if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(msg, style: inter(10.5, w: FontWeight.w600, color: C.ink))),
+        ]),
+      ),
     );
   }
 }

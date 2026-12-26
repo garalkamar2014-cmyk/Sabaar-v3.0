@@ -6,6 +6,7 @@ import '../dialogs.dart';
 import '../docs_service.dart';
 import '../extras.dart';
 import '../models.dart';
+import '../client_share.dart';
 import '../portal.dart';
 import '../rates.dart';
 import '../theme.dart';
@@ -261,7 +262,7 @@ class ProjectDocsRow extends StatelessWidget {
         ActionTile(
           label: 'CLIENT\nPAGE',
           icon: Icons.language_rounded,
-          onTap: () => shareClientPortal(context, p),
+          onTap: () => openClientPage(context, p),
         ),
       ]),
     );

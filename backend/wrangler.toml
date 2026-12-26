@@ -1,0 +1,12 @@
+name = "sabaar"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# After "wrangler kv namespace create SABAAR", put the id it prints here:
+[[kv_namespaces]]
+binding = "SABAAR"
+id = "PUT_KV_NAMESPACE_ID_HERE"
+
+[vars]
+GOOGLE_CLIENT_ID = "PUT_WEB_CLIENT_ID_HERE"
+DAILY_LIMIT = "40"

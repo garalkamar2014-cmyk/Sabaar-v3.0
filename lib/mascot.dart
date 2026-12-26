@@ -569,24 +569,7 @@ class _FloatingMascotState extends State<FloatingMascot> with TickerProviderStat
     final mood = dragging ? BotMood.surprised : (temp ?? base);
     final mq = MediaQuery.of(context);
     pad = mq.padding;
-    final Widget head = kNeo
-        ? NeoBotHead(led: led, ledStart: ledStart, size: _size, presence: pres, appearing: appearing, mood: mood, look: look, controller: ctrl, timerOf: _timerText, talkOf: _talk)
-        : SizedBox(
-            width: _size,
-            height: _size,
-            child: Stack(alignment: Alignment.center, children: [
-              AnimatedBuilder(
-                animation: pres,
-                builder: (_, child) {
-                  final pc = pres.value.clamp(0.0, 1.0).toDouble();
-                  final k = appearing ? Curves.easeOutBack.transform(pc) : Curves.easeInOutCubic.transform(pc);
-                  return Opacity(opacity: (pc / 0.35).clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: 0.06 + 0.94 * k, child: child));
-                },
-                child: undark(BotHead(led: led, ledStart: ledStart, size: _size, mood: mood, look: look, dragging: dragging, walking: false, calm: true, controller: ctrl, timerOf: _timerText, talkOf: _talk)),
-              ),
-              PresenceDot(presence: pres, color: const Color(0xFF59D8B0)),
-            ]),
-          );
+    final Widget head = NeoBotHead(led: led, ledStart: ledStart, size: _size, presence: pres, appearing: appearing, mood: mood, look: look, controller: ctrl, timerOf: _timerText, talkOf: _talk);
     return LayoutBuilder(builder: (context, c) {
       area = Size(c.maxWidth, c.maxHeight);
       final pos = _pos;
