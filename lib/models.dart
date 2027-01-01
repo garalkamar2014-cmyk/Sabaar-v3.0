@@ -565,7 +565,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setWallpaper(int n) {
-    wallpaper = n.clamp(0, 10);
+    wallpaper = (n >= 1 && n <= kBgCount) ? n : 0;
     kWallpaper.value = wallpaper;
     notifyListeners();
   }
@@ -781,7 +781,8 @@ class AppState extends ChangeNotifier {
     notifAsked = (st['na'] ?? false) as bool;
     themeMode = (st['thm'] ?? 'light') as String;
     neoMode = (st['nmd'] ?? 'dark') as String;
-    wallpaper = ((st['wp'] ?? 0) as num).toInt().clamp(0, 10);
+    final wpv = ((st['wp'] ?? 0) as num).toInt();
+    wallpaper = (wpv >= 1 && wpv <= kBgCount) ? wpv : 0;
     kWallpaper.value = wallpaper;
     themeIdx = ((st['th'] ?? -1) as num).toInt();
     darkFromMin = (st['dfm'] ?? 1140) as int;
@@ -905,10 +906,11 @@ class AppState extends ChangeNotifier {
   List<Invoice> get paid => invoices.where((i) => i.paid).toList();
   int pendingOf(String pid) => allInvoices.where((i) => i.projectId == pid && !i.quote && !i.paid).length;
 
-  /// every task in this space, finished or not
+  /// every task of the active and finished projects in this space (on-hold projects are left out)
   List<TaskRef> get allTasks {
     final out = <TaskRef>[];
     for (final p in projects) {
+      if (p.status == PStatus.hold) continue; // paused projects show no tasks until they are active again
       for (final t in p.tasks) {
         out.add(TaskRef(p, t));
       }

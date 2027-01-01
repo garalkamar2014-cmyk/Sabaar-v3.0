@@ -119,7 +119,7 @@ class Reminders extends ChangeNotifier {
     final now = DateTime.now();
     var changed = false;
     for (final p in s.allProjects) {
-      if (p.trashed) continue;
+      if (p.trashed || p.status == PStatus.hold) continue;
       for (final t in p.tasks) {
         if (t.done || t.timeMin == null) continue;
         final key = _key(t);

@@ -31,6 +31,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
     for (int i = 0; i < 7; i++) {
       final d = today.add(Duration(days: i));
       for (final p in s.projects) {
+        if (p.status == PStatus.hold) continue;
         for (final t in p.tasks) {
           if (!t.done && (i == 0 ? !t.due.isAfter(today) : dayOf(t.due) == d)) b.writeln('${d.year}-${d.month}-${d.day}: task "${t.name}" (${p.name})${t.prio == Prio.urgent ? ' URGENT' : ''}');
         }
@@ -86,6 +87,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
             final d = today.add(Duration(days: i));
             final tasks = <(Project, Task)>[];
             for (final p in s.projects) {
+              if (p.status == PStatus.hold) continue;
               for (final t in p.tasks) {
                 if (!t.done && (i == 0 ? !t.due.isAfter(today) : dayOf(t.due) == d)) tasks.add((p, t));
               }

@@ -191,9 +191,10 @@ class C {
 bool kDark = false;
 final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
 
-/// 0 = the plain Sabaar background, 1..10 = a wallpaper from assets/wallpapers.
+/// 0 = the plain Sabaar background, 1..4 = a soft grainy glow in the app colours (assets/bg, a light and a dark version of each).
 final ValueNotifier<int> kWallpaper = ValueNotifier<int>(0);
-String wallpaperAsset(int n) => 'assets/wallpapers/wp${n.toString().padLeft(2, '0')}.jpg';
+const int kBgCount = 4;
+String wallpaperAsset(int n, {bool? light}) => 'assets/bg/${(light ?? kNeoLight) ? 'l' : 'd'}$n.jpg';
 
 // Dark mode flips every colour's lightness but keeps its hue (invert + 180 degree hue turn),
 // so all colour themes stay recognisable. A small lift keeps blacks soft.

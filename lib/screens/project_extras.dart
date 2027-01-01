@@ -6,8 +6,6 @@ import '../dialogs.dart';
 import '../docs_service.dart';
 import '../extras.dart';
 import '../models.dart';
-import '../client_share.dart';
-import '../portal.dart';
 import '../rates.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -258,11 +256,6 @@ class ProjectDocsRow extends StatelessWidget {
           label: nCon == 0 ? 'MAKE A\nCONTRACT' : 'VIEW\nCONTRACTS',
           icon: Icons.gavel_rounded,
           onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => DocsPage(projectId: p.id, kind: 'contract'))),
-        ),
-        ActionTile(
-          label: 'CLIENT\nPAGE',
-          icon: Icons.language_rounded,
-          onTap: () => openClientPage(context, p),
         ),
       ]),
     );

@@ -106,33 +106,16 @@ class AppBackground extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(child: ColoredBox(color: C.bg)),
-        if (kNeo)
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(center: const Alignment(1.1, -0.9), radius: 0.9, colors: [const Color(0xFF3D63FF).withOpacity(0.16), const Color(0x003D63FF)]),
-              ),
-            ),
-          ),
-        Positioned(
-          left: -3,
-          right: -3,
-          top: -3,
-          bottom: -3,
+        Positioned.fill(
           child: ValueListenableBuilder<int>(
             valueListenable: kWallpaper,
             builder: (_, n, __) {
-              if (kNeo) return const SizedBox.shrink();
-              if (n > 0 && !kDark) {
-                return Image.asset(wallpaperAsset(n), fit: BoxFit.cover, alignment: Alignment.bottomCenter, gaplessPlayback: true, cacheWidth: 1080);
+              if (n >= 1 && n <= kBgCount) {
+                return Image.asset(wallpaperAsset(n), fit: BoxFit.cover, alignment: Alignment.center, gaplessPlayback: true, cacheWidth: 720);
               }
               return DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.65, 0.15),
-                    radius: 0.8,
-                    colors: [C.blobB.withOpacity(0.33), C.blobB.withOpacity(0)],
-                  ),
+                  gradient: RadialGradient(center: const Alignment(1.1, -0.9), radius: 0.9, colors: [const Color(0xFF3D63FF).withOpacity(0.16), const Color(0x003D63FF)]),
                 ),
               );
             },

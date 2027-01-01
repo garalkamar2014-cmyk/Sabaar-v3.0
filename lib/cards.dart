@@ -453,3 +453,45 @@ class DayView extends StatelessWidget {
     );
   }
 }
+
+/// A small card for a project that is on hold. Its tasks stay out of Today and Upcoming until it is active again.
+class HoldCard extends StatelessWidget {
+  final Project p;
+  const HoldCard({super.key, required this.p});
+
+  @override
+  Widget build(BuildContext context) {
+    final open = p.tasks.where((t) => !t.done).length;
+    return Pressable(
+      scale: 0.97,
+      haptic: false,
+      onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => ProjectScreen(id: p.id))),
+      child: Container(
+        width: 158,
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 12),
+        decoration: cardDeco(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(color: C.limeBright.withOpacity(0.18), shape: BoxShape.circle),
+                child: Icon(Icons.pause_rounded, size: 14, color: C.limeInk),
+              ),
+              const Spacer(),
+              if (open > 0) Text('$open ${open == 1 ? 'TASK' : 'TASKS'}', style: inter(8.5, w: FontWeight.w700, color: C.muted)),
+            ]),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(13, w: FontWeight.w700, color: C.ink, ls: -0.1)),
+              const SizedBox(height: 2),
+              Text(p.client.isEmpty ? '—' : p.client, maxLines: 1, overflow: TextOverflow.ellipsis, style: inter(9.5, color: C.muted)),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}

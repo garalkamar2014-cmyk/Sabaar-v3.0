@@ -282,6 +282,22 @@ class DashboardPage extends StatelessWidget {
       ));
     }
 
+    final held = s.byStatus(PStatus.hold);
+    if (held.isNotEmpty) {
+      children.add(const SizedBox(height: 6));
+      children.add(_title('ON HOLD', count: held.length, dot: C.muted));
+      children.add(SizedBox(
+        height: 92,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          itemCount: held.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => HoldCard(p: held[i]),
+        ),
+      ));
+    }
+
     return ListView(padding: const EdgeInsets.only(bottom: 170), children: children);
   }
 }

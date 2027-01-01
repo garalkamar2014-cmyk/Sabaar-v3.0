@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'models.dart';
 import 'account.dart';
-import 'client_share.dart';
 import 'notifier.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
@@ -29,7 +28,6 @@ Future<void> main() async {
   final state = AppState();
   await state.load();
   Account.i.init().then((_) {
-    ClientShare.i.attach(state);
     Account.i.autoBackup(state);
   });
   runApp(ChangeNotifierProvider.value(value: state, child: const SabaarApp()));

@@ -25,7 +25,7 @@ class Nudges {
       out.add(Nudge('${late.length} overdue ${late.length == 1 ? 'invoice' : 'invoices'}: $sum. Send a reminder.', '${late.length} ${late.length == 1 ? 'فاتورة متأخرة' : 'فواتير متأخرة'}: $sum. ابعت تذكير للعميل.'));
     }
     for (final p in s.projects) {
-      if (p.status == PStatus.done) continue;
+      if (p.status != PStatus.active) continue;
       final open = p.tasks.where((t) => !t.done).toList();
       final unbilled = p.tasks.where((t) => t.done && !t.invoiced && t.price > 0).toList();
       if (unbilled.isNotEmpty && !p.retOn) {
@@ -60,6 +60,7 @@ class Briefing {
     final first = s.profile.name.trim().split(RegExp(r'\s+')).first;
     final todayTasks = <String>[];
     for (final p in s.projects) {
+      if (p.status == PStatus.hold) continue;
       for (final t in p.tasks) {
         if (!t.done && !t.due.isAfter(today)) todayTasks.add(t.name);
       }

@@ -101,7 +101,6 @@ class SettingsPage extends StatelessWidget {
             },
           ),
         ],
-        sectionLabel('APPEARANCE'),
         sectionLabel('THIS SPACE'),
         SettingRow(
           title: 'Currency',
@@ -137,10 +136,16 @@ class SettingsPage extends StatelessWidget {
           onTap: () => NativeAlarm.openOverlaySettings(),
         ),
         SettingRow(
-          title: 'Appearance',
-          sub: s.modeNow == 'auto' ? 'Dark mode follows day and night' : 'Light or dark look',
+          title: 'Light or dark',
+          sub: s.modeNow == 'auto' ? 'Dark mode follows day and night' : 'Choose the look of the app',
           trailing: Pill(s.modeNow == 'dark' ? 'DARK' : (s.modeNow == 'auto' ? 'AUTO' : 'LIGHT'), bg: C.tealSoft, fg: C.ink),
           onTap: () => _pickAppearance(context, s),
+        ),
+        SettingRow(
+          title: 'Background',
+          sub: 'A soft glow behind the app',
+          trailing: Pill(s.wallpaper == 0 ? 'DEFAULT' : 'GLOW ${s.wallpaper}', bg: C.tealSoft, fg: C.ink),
+          onTap: () => _pickBackground(context, s),
         ),
         if (s.modeNow == 'auto') ...[
           SettingRow(
@@ -311,6 +316,40 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
+
+Future<void> _pickBackground(BuildContext context, AppState s) => showPopup<void>(
+      context,
+      (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('BACKGROUND', style: inter(24, w: FontWeight.w300)),
+          const SizedBox(height: 14),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (int n = 0; n <= kBgCount; n++)
+              GestureDetector(
+                onTap: () {
+                  s.setWallpaper(n);
+                  Navigator.pop(ctx);
+                },
+                child: Container(
+                  width: 72,
+                  height: 128,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: C.bg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: s.wallpaper == n ? C.limeBright : C.popupInk.withOpacity(0.12), width: s.wallpaper == n ? 3 : 1),
+                  ),
+                  child: n == 0
+                      ? Center(child: Text('DEFAULT', style: inter(9, w: FontWeight.w800, color: C.popupInk)))
+                      : Image.asset(wallpaperAsset(n), fit: BoxFit.cover, cacheWidth: 200),
+                ),
+              ),
+          ]),
+        ],
+      ),
+    );
 
 Future<void> _pickAppearance(BuildContext context, AppState s) => showPopup<void>(
       context,

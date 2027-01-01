@@ -217,7 +217,7 @@ class Notifier {
     liveTimer(s); // instant, no waiting
     final sig = StringBuffer('${Reminders.i.sig}|${DateTime.now().day}|${kLang}|${s.notifMorning}${s.notifMorningMin}|${s.notifTasks}|');
     for (final p in s.allProjects) {
-      if (p.trashed) continue;
+      if (p.trashed || p.status == PStatus.hold) continue;
       for (final t in p.tasks) {
         sig.write('${t.id},${t.name},${p.name},${t.done},${t.due.millisecondsSinceEpoch},${t.timeMin},${t.doneAt?.day},${t.timerStart?.millisecondsSinceEpoch};');
       }
@@ -267,7 +267,7 @@ class Notifier {
     final today = DateTime(now.year, now.month, now.day);
     final all = <({Project p, Task t})>[];
     for (final p in s.allProjects) {
-      if (p.trashed) continue;
+      if (p.trashed || p.status == PStatus.hold) continue;
       for (final t in p.tasks) {
         all.add((p: p, t: t));
       }
